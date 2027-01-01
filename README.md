@@ -17,7 +17,7 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 ## Requirements
 
 - Rust stable and Cargo.
-- FFmpeg with libx264, AAC, and libmp3lame encoders; native PNG/JPEG image decoding for native rendering and audio conversion/mixing.
+- FFmpeg with libx264, AAC, and libmp3lame encoders plus WebM/VP8 decoding; native PNG/JPEG image decoding for still shots and audio conversion/mixing.
 - Blood 0.0.28 and wasm-ld for the procedural kernel.
 - ELEVENLABS_API_KEY only when selecting the ElevenLabs audio source.
 - whisper-cli only when using the Transcribe command.
@@ -73,7 +73,7 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - Whisper is an optional external whisper.cpp CLI binary, not bundled into the repository.
 - ElevenLabs API access is optional and incurs provider usage charges; credentials are never stored in the repository.
 - Caption generation from Whisper is segment-level; ElevenLabs TTS uses character alignment grouped into words.
-- The browser currently has one authored starter film; the manifest can list additional scenes and rendered MP4s. Scenes contain a story logline, opening hook, and timed shots that can use still images or moving video clips, with titles, purposes, camera motion and transitions. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe, flash, hard cut, crossfade, whip, glitch and dip-to-black styles. Shot images use crop-to-fill and subtle animated camera moves. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt shot choices, motion intensity and pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
+- The browser currently has one authored starter film; the manifest can list additional scenes and rendered MP4s. Scenes contain a story logline, opening hook, and timed shots that can use still images or moving video clips, with titles, purposes, camera motion and transitions. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe, flash, hard cut, crossfade, whip, glitch and dip-to-black styles. Still shots use crop-to-fill and subtle animated camera moves; video shots are decoded frame-by-frame and composited in sync with the scene timeline. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt shot choices, motion intensity and pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
 - CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 1,440-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
 
 ## Layout
