@@ -10,6 +10,9 @@ pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, caption
     anyhow::ensure!(!text.trim().is_empty(), "voiceover text is empty");
     let key = api_key()?;
     let voice = if voice_id.trim().is_empty() { "JBFqnCBsd6RMkjVDRZzb" } else { voice_id };
+    let cache_key = stable_hash(&format!("tts|{voice}|{text}"));
+    let cache_file = audio_path.with_extension("cache");
+    if audio_path.exists() && captions_path.exists() && fs::read_to_string(&cache_file).map(|v| v == cache_key).unwrap_or(false) { return Ok(()); }
     let url = format!("https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128");
     let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
     let response: Value = client.post(url).header("xi-api-key", key)
@@ -40,6 +43,7 @@ pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, caption
     if !word.is_empty() { captions.push(Caption { start: word_start, end: word_end.max(word_start + 0.01), text: word }); }
     if let Some(parent) = captions_path.parent() { fs::create_dir_all(parent)?; }
     fs::write(captions_path, serde_json::to_vec_pretty(&captions)?)?;
+    fs::write(cache_file, cache_key)?;
     Ok(())
 }
 
@@ -47,13 +51,17 @@ pub fn generate_sound_effect(prompt: &str, duration: f32, output: &Path) -> Resu
     anyhow::ensure!(!prompt.trim().is_empty(), "sound-effect prompt is empty");
     anyhow::ensure!((0.5..=30.0).contains(&duration), "SFX duration must be 0.5–30 seconds");
     let key = api_key()?;
+    let cache_key = stable_hash(&format!("sfx|{prompt}|{duration:.3}"));
+    let cache_file = output.with_extension("cache");
+    if output.exists() && fs::read_to_string(&cache_file).map(|v| v == cache_key).unwrap_or(false) { return Ok(()); }
     let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
     let bytes = client.post("https://api.elevenlabs.io/v1/sound-generation").header("xi-api-key", key)
-        .json(&serde_json::json!({"text":prompt,"duration_seconds":duration,"prompt_influence":0.35,"model_id":"eleven_text_to_sound_v2"}))
+        .json(&serde_json::json!({"text":prompt,"duration_seconds":duration,"prompt_influence":0.35,"model_id":"eleven_text_to_sound_v3"}))
         .send()?.error_for_status()?.bytes()?;
     anyhow::ensure!(!bytes.is_empty() && bytes.len() <= 100 * 1024 * 1024, "invalid or oversized SFX response");
     if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
     fs::write(output, &bytes)?;
+    fs::write(cache_file, cache_key)?;
     Ok(())
 }
 
@@ -111,4 +119,10 @@ pub fn mix_audio_layers(voice: &Path, sfx: &Path, output: &Path) -> Result<()> {
         .arg(output).status().context("FFmpeg is required to mix voiceover and sound effects")?;
     anyhow::ensure!(status.success(), "FFmpeg audio mixing failed: {status}");
     Ok(())
+}
+
+fn stable_hash(value: &str) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    for byte in value.as_bytes() { hash = (hash ^ *byte as u64).wrapping_mul(0x100000001b3); }
+    format!("{hash:016x}")
 }
