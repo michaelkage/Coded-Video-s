@@ -11,6 +11,7 @@ pub struct AudioEnvelope {
     pub treble: Vec<f32>,
     #[serde(default)] pub beats: Vec<f32>,
     #[serde(default)] pub rms: Vec<f32>,
+    #[serde(default)] pub voice_activity: Vec<f32>,
 }
 
 pub fn generate_procedural_wav(path: &Path, duration: f32, sample_rate: u32) -> Result<()> {
@@ -53,23 +54,35 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
     let fft = planner.plan_fft_forward(size);
     let mut raw = Vec::<[f32;3]>::new();
     let mut rms = Vec::<f32>::new();
+    let mut voice_raw = Vec::<f32>::new();
     let mut flux = Vec::<f32>::new();
     let mut previous = vec![0.0f32; size / 2];
+    let hann: Vec<f32> = (0..size).map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / size as f32).cos()).collect();
+    let mut buffer = vec![Complex { re: 0.0, im: 0.0 }; size];
     for start in (0..mono.len()).step_by(hop) {
         let end = (start + size).min(mono.len());
         let window_samples = &mono[start..end];
-        let mut buffer = vec![Complex { re: 0.0, im: 0.0 }; size];
+        buffer.fill(Complex { re: 0.0, im: 0.0 });
         let mut square = 0.0f32;
+        let mut crossings = 0usize;
         for (i, sample) in window_samples.iter().enumerate() {
-            let hann = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / size as f32).cos();
-            buffer[i].re = *sample * hann;
+            buffer[i].re = *sample * hann[i];
             square += sample * sample;
+            if i > 0 && ((*sample >= 0.0) != (window_samples[i - 1] >= 0.0)) { crossings += 1; }
         }
-        rms.push((square / window_samples.len().max(1) as f32).sqrt());
+        let frame_rms = (square / window_samples.len().max(1) as f32).sqrt();
+        rms.push(frame_rms);
+        let zcr = crossings as f32 / window_samples.len().saturating_sub(1).max(1) as f32;
         fft.process(&mut buffer);
         let mut bands = [0.0f32;3];
         let mut counts = [0usize;3];
         let mut positive_flux = 0.0f32;
+        let mut speech_sum = 0.0f32;
+        let mut speech_log_sum = 0.0f32;
+        let bin_hz = spec.sample_rate as f32 / size as f32;
+        let speech_start = (85.0 / bin_hz).floor() as usize;
+        let speech_end = (4000.0 / bin_hz).ceil() as usize;
+        let mut speech_bins = 0usize;
         for (i, bin) in buffer.iter().take(size/2).enumerate() {
             let magnitude = bin.norm() / size as f32;
             let band = if i < 18 { 0 } else if i < 180 { 1 } else { 2 };
@@ -78,8 +91,20 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
             let weighted = (magnitude - previous[i]).max(0.0);
             positive_flux += weighted;
             previous[i] = magnitude;
+            if i >= speech_start && i < speech_end {
+                let safe = magnitude.max(1e-9);
+                speech_sum += safe;
+                speech_log_sum += safe.ln();
+                speech_bins += 1;
+            }
         }
         for i in 0..3 { bands[i] /= counts[i].max(1) as f32; }
+        let speech_mean = speech_sum / speech_bins.max(1) as f32;
+        let flatness = if speech_bins > 0 { (speech_log_sum / speech_bins as f32).exp() / speech_mean.max(1e-9) } else { 1.0 };
+        let harmonicity = (1.0 - flatness).clamp(0.0, 1.0);
+        let speech_band = (speech_mean * 120.0).sqrt().clamp(0.0, 1.0);
+        let speech_zcr = (1.0 - ((zcr - 0.085).abs() / 0.17)).clamp(0.0, 1.0);
+        voice_raw.push(frame_rms * speech_band * (0.35 + harmonicity * 0.65) * speech_zcr);
         raw.push(bands);
         flux.push(positive_flux);
     }
@@ -92,9 +117,11 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
         let from=i.saturating_sub(30);
         let history=&flux[from..i];
         let mean=history.iter().sum::<f32>()/history.len().max(1) as f32;
+        let variance=history.iter().map(|v| (v-mean)*(v-mean)).sum::<f32>()/history.len().max(1) as f32;
+        let threshold=(mean*1.35).max(mean+variance.sqrt()*0.65);
         let peak=flux[i]>=flux[i-1] && flux[i]>flux[i+1];
         let refractory=(fps as usize/3).max(1);
-        if peak && flux[i]>mean*1.45 && flux[i]>1e-5 && last_beat.map(|p|i-p>=refractory).unwrap_or(true) {
+        if peak && flux[i]>threshold && flux[i]>1e-5 && last_beat.map(|p|i-p>=refractory).unwrap_or(true) {
             beat_hits[i]=true;
             last_beat=Some(i);
         }
@@ -105,7 +132,16 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
     for i in 0..beats.len(){if beat_hits[i]{most_recent=Some(i);}if let Some(hit)=most_recent{let age=i-hit;if age as f32<=decay{beats[i]=(-(age as f32)/decay).exp();}}}
     let rms_max=rms.iter().copied().fold(1e-6f32,f32::max);
     let rms=rms.into_iter().map(|v|(v/rms_max).sqrt().clamp(0.0,1.0)).collect();
-    let mut out=AudioEnvelope{fps,bass:Vec::with_capacity(bands.len()),mid:Vec::with_capacity(bands.len()),treble:Vec::with_capacity(bands.len()),beats,rms};
+    let voice_max=voice_raw.iter().copied().fold(1e-6f32,f32::max);
+    let mut voice_activity=Vec::with_capacity(voice_raw.len());
+    let mut voice_state=0.0f32;
+    for value in voice_raw {
+        let target=(value/voice_max).sqrt().clamp(0.0,1.0);
+        let coefficient=if target>voice_state {0.48} else {0.16};
+        voice_state += (target-voice_state)*coefficient;
+        voice_activity.push(voice_state.clamp(0.0,1.0));
+    }
+    let mut out=AudioEnvelope{fps,bass:Vec::with_capacity(bands.len()),mid:Vec::with_capacity(bands.len()),treble:Vec::with_capacity(bands.len()),beats,rms,voice_activity};
     for row in bands {out.bass.push(row[0]);out.mid.push(row[1]);out.treble.push(row[2]);}
     Ok(out)
 }
@@ -126,8 +162,8 @@ mod tests {
         let path=std::env::temp_dir().join(format!("coded-video-audio-test-{}.wav",std::process::id()));
         generate_procedural_wav(&path,2.0,48000).unwrap();
         let e=analyze_wav(&path,60).unwrap();
-        assert!(!e.bass.is_empty());assert_eq!(e.bass.len(),e.mid.len());assert_eq!(e.mid.len(),e.treble.len());assert_eq!(e.bass.len(),e.beats.len());assert_eq!(e.bass.len(),e.rms.len());
-        assert!(e.bass.iter().chain(&e.mid).chain(&e.treble).chain(&e.beats).chain(&e.rms).all(|v|v.is_finite()&&(0.0..=1.0).contains(v)));
+        assert!(!e.bass.is_empty());assert_eq!(e.bass.len(),e.mid.len());assert_eq!(e.mid.len(),e.treble.len());assert_eq!(e.bass.len(),e.beats.len());assert_eq!(e.bass.len(),e.rms.len());assert_eq!(e.bass.len(),e.voice_activity.len());
+        assert!(e.bass.iter().chain(&e.mid).chain(&e.treble).chain(&e.beats).chain(&e.rms).chain(&e.voice_activity).all(|v|v.is_finite()&&(0.0..=1.0).contains(v)));
         let _=fs::remove_file(path);
     }
 }

@@ -33,6 +33,10 @@ pub struct VisualLayer {
     #[serde(default = "default_amplitude")] pub amplitude: f32,
     #[serde(default = "default_particle_count")] pub particle_count: u32,
     #[serde(default)] pub beat_reactive: f32,
+    #[serde(default = "default_transition_style")] pub transition: String,
+    #[serde(default = "default_image_effect")] pub image_effect: String,
+    #[serde(default = "default_effect_strength")] pub effect_strength: f32,
+    #[serde(default = "default_particle_behavior")] pub particle_behavior: String,
 }
 fn default_layer_start() -> f32 { 0.0 }
 fn default_layer_end() -> f32 { 3600.0 }
@@ -44,6 +48,10 @@ fn default_y() -> f32 { 0.0 }
 fn default_size() -> f32 { 1.0 }
 fn default_amplitude() -> f32 { 0.5 }
 fn default_particle_count() -> u32 { 96 }
+fn default_transition_style() -> String { "fade".into() }
+fn default_image_effect() -> String { "none".into() }
+fn default_effect_strength() -> f32 { 0.8 }
+fn default_particle_behavior() -> String { "drift".into() }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioConfig {
@@ -77,6 +85,10 @@ impl Scene {
             if layer.kind == "text" && layer.text.trim().is_empty() { bail!("text layers require text"); }
             if layer.kind == "image" && layer.asset.trim().is_empty() { bail!("image layers require an asset path"); }
             if layer.particle_count > 512 { bail!("particle layers are limited to 512 particles"); }
+            if !["fade", "smooth", "ease_out", "ease_in_out"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
+            if !["none", "grayscale", "sepia", "invert", "duotone"].contains(&layer.image_effect.as_str()) { bail!("unsupported image effect: {}", layer.image_effect); }
+            if !layer.effect_strength.is_finite() || !(0.0..=1.0).contains(&layer.effect_strength) { bail!("image effect strength must be within 0..=1"); }
+            if !["drift", "orbit", "burst", "spiral"].contains(&layer.particle_behavior.as_str()) { bail!("unsupported particle behavior: {}", layer.particle_behavior); }
         }
         if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
         if self.audio.source == "url" && !self.audio.url.starts_with("https://") && !self.audio.url.starts_with("http://") { bail!("URL audio source requires an HTTP(S) URL"); }
