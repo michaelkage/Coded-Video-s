@@ -13,7 +13,24 @@ pub struct Scene {
     pub audio: AudioConfig,
     #[serde(default)] pub captions: String,
     #[serde(default)] pub audio_data: String,
+    #[serde(default)] pub layers: Vec<VisualLayer>,
 }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VisualLayer {
+    pub kind: String,
+    #[serde(default = "default_layer_start")] pub start: f32,
+    #[serde(default = "default_layer_end")] pub end: f32,
+    #[serde(default = "default_layer_opacity")] pub opacity: f32,
+    #[serde(default = "default_transition")] pub fade_in: f32,
+    #[serde(default = "default_transition")] pub fade_out: f32,
+    #[serde(default = "default_layer_color")] pub color: [u8; 3],
+}
+fn default_layer_start() -> f32 { 0.0 }
+fn default_layer_end() -> f32 { 3600.0 }
+fn default_layer_opacity() -> f32 { 1.0 }
+fn default_transition() -> f32 { 0.5 }
+fn default_layer_color() -> [u8; 3] { [238, 116, 24] }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioConfig {
     pub source: String,
@@ -37,6 +54,12 @@ impl Scene {
         if !(16..=3840).contains(&self.width) || !(16..=2160).contains(&self.height) { bail!("resolution must be within 16..3840 by 16..2160"); }
         if !(1..=120).contains(&self.fps) { bail!("fps must be between 1 and 120"); }
         if !["local", "url", "elevenlabs", "procedural"].contains(&self.audio.source.as_str()) { bail!("unsupported audio source"); }
+        for layer in &self.layers {
+            if !["orb", "bars", "grid", "vignette"].contains(&layer.kind.as_str()) { bail!("unsupported visual layer: {}", layer.kind); }
+            if !layer.start.is_finite() || !layer.end.is_finite() || layer.start < 0.0 || layer.end <= layer.start || layer.end > self.duration_seconds { bail!("visual layer timing is outside the scene"); }
+            if !layer.opacity.is_finite() || !(0.0..=1.0).contains(&layer.opacity) { bail!("visual layer opacity must be within 0..=1"); }
+            if !layer.fade_in.is_finite() || !layer.fade_out.is_finite() || layer.fade_in < 0.0 || layer.fade_out < 0.0 || layer.fade_in + layer.fade_out > layer.end - layer.start { bail!("visual layer transitions exceed its duration"); }
+        }
         if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
         if self.audio.source == "url" && !self.audio.url.starts_with("https://") && !self.audio.url.starts_with("http://") { bail!("URL audio source requires an HTTP(S) URL"); }
         if self.audio.source == "elevenlabs" && self.audio.voiceover_text.trim().is_empty() { bail!("ElevenLabs audio source requires voiceover_text"); }
