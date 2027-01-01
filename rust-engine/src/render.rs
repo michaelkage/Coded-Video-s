@@ -236,7 +236,7 @@ pub fn draw_caption(pixels:&mut[u8],width:u32,height:u32,caption:Option<&Caption
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioEnvelope,captions:&[Caption],output:&std::path::Path,scene_root:&std::path::Path)->anyhow::Result<()>{
-    use std::{io::Write,process::{Command,Stdio}};
+    use std::{collections::HashMap,io::Write,process::{Command,Stdio}};
     let w=scene.width as usize;let h=scene.height as usize;let cache=SpatialCache::new(scene.width,scene.height);
     let visual_layers=scene.visual_layers();
     let layer_data:Vec<f32>=visual_layers.iter().flat_map(|l|[
@@ -250,10 +250,20 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     ]).collect();
     let mut text_data=String::new();let mut layer_data=layer_data;
     let mut image_data=Vec::<u8>::new();let mut image_meta=vec![0u32;visual_layers.len()*3];
+    let mut decoded_assets=HashMap::<String,(u32,u32,u32)>::new();
     for (i,l) in visual_layers.iter().enumerate(){
         let base=i*19;layer_data[base+17]=i as f32;
         if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
-        if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());}
+        if l.kind=="image"{
+            if let Some(&(offset,iw,ih))=decoded_assets.get(&l.asset){
+                image_meta[i*3]=offset;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;
+            }else{
+                let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();
+                let (iw,ih)=decoded.dimensions();let offset=image_data.len() as u32;
+                image_meta[i*3]=offset;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;
+                image_data.extend_from_slice(decoded.as_raw());decoded_assets.insert(l.asset.clone(),(offset,iw,ih));
+            }
+        }
     }
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
     let mut encoder=Command::new("ffmpeg");

@@ -58,7 +58,7 @@ async function wire(){
    const titleLayers=(starter.shots||[]).filter(shot=>shot.overlay_text).map(shot=>({kind:"text",start:Math.min(shot.start+.12,shot.end-.05),end:Math.max(shot.start+.17,shot.end-.08),opacity:.98,fade_in:.16,fade_out:.22,color:[250,244,232],text:shot.overlay_text,x:.07,y:.72,layer_width:.86,layer_height:.2,transition:"cinematic",shot_label:"TITLE · "+shot.title}));
    const hookLayer=starter.story?.hook?[{kind:"text",start:.08,end:1.9,opacity:1,fade_in:.08,fade_out:.18,color:[255,244,224],text:starter.story.hook,x:.07,y:.72,layer_width:.86,layer_height:.2,transition:"glitch",shot_label:"OPENING HOOK"}]:[];
    const allLayers=[...shotLayers,...(starter.layers||[]),...hookLayer,...titleLayers];
-   sceneImageMeta=new Uint32Array(allLayers.length*3);let imageParts=[],imageOffset=0;
+   sceneImageMeta=new Uint32Array(allLayers.length*3);let imageParts=[],imageOffset=0;const decodedImageCache=new Map();
    $("#storyLogline").textContent=starter.story?.logline||"No story logline authored.";
    $("#storyHook").textContent=starter.story?.hook||"No opening hook authored.";
    $("#storyBeats").innerHTML=(starter.shots||[]).map((shot,index)=>'<div class="story-beat"><b>'+String(index+1).padStart(2,"0")+' / '+shot.title+'</b><span>'+shot.start.toFixed(1)+'–'+shot.end.toFixed(1)+'s · '+shot.transition.toUpperCase()+'</span><small>'+shot.purpose+'</small></div>').join("");
@@ -66,7 +66,7 @@ async function wire(){
     const transition={fade:0,smooth:1,crossfade:1,ease_out:2,ease_in_out:3,cinematic:4,wipe_left:5,wipe_right:6,flash:7,cut:8,whip:9,glitch:10,dip_black:11,auto:3}[l.transition]??0,effect={none:0,grayscale:1,sepia:2,invert:3,duotone:4}[l.image_effect]??0,behavior={drift:0,orbit:1,burst:2,spiral:3,rain:4,fountain:5,vortex:6}[l.particle_behavior]??0;
     const slot14=kind===7?(l.particle_count??96):transition,slot15=kind===4?textOffset:kind===5?effect:kind===7?transition:0,slot16=kind===4?textLength:kind===5?(l.effect_strength??.8):kind===7?behavior:0;
     encodedLayers.push([kind,l.start,l.end,l.opacity,l.fade_in??.5,l.fade_out??.5,...(l.color||[238,116,24]),l.x??.1,l.y??.1,l.layer_width??.8,l.layer_height??.8,l.amplitude??.5,slot14,slot15,slot16,i,l.beat_reactive??0]);
-    if(l.kind==="image"&&l.asset){try{const im=await loadImageBytes(l.asset_url||l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}catch(error){console.warn("Image layer could not be loaded:",l.asset_url||l.asset,error)}}
+    if(l.kind==="image"&&l.asset){try{const url=l.asset_url||l.asset,key=url;let meta=decodedImageCache.get(key);if(!meta){const im=await loadImageBytes(url);meta={offset:imageOffset,width:im.width,height:im.height};imageParts.push(im.bytes);imageOffset+=im.bytes.length;decodedImageCache.set(key,meta)}sceneImageMeta[i*3]=meta.offset;sceneImageMeta[i*3+1]=meta.width;sceneImageMeta[i*3+2]=meta.height}catch(error){console.warn("Image layer could not be loaded:",l.asset_url||l.asset,error)}}
    }
    sceneLayers=encodedLayers;sceneLayerBuffer=new Float32Array(encodedLayers.flat());sceneImages=new Uint8Array(imageOffset);let cursor=0;for(const part of imageParts){sceneImages.set(part,cursor);cursor+=part.length}
    $("#layerList").textContent=(starter.layers||[]).map(l=>layerNames[l.kind]||l.kind.toUpperCase()).join(" / ")||"NO LAYERS";renderTimeline();if(sceneLayers.length)selectLayer(0);
