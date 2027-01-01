@@ -198,13 +198,29 @@ pub fn apply_audio_direction(scene:&mut Scene,envelope:&crate::audio::AudioEnvel
     let energy=(mean(&envelope.bass)*0.45+mean(&envelope.mid)*0.35+mean(&envelope.treble)*0.20).clamp(0.0,1.0);
     let voice=mean(&envelope.voice_activity).clamp(0.0,1.0);
     let beat_density=if envelope.beats.is_empty(){0.0}else{envelope.beats.iter().filter(|v|**v>0.35).count() as f32/envelope.beats.len() as f32};
+    let fps=envelope.fps.max(1) as f32;
+    let sample_mean=|values:&[f32],start:usize,end:usize|{
+        let a=start.min(values.len());let b=end.min(values.len()).max(a);
+        if b>a { mean(&values[a..b]) } else { mean(values) }
+    };
+    let sample_density=|start:usize,end:usize|{
+        let a=start.min(envelope.beats.len());let b=end.min(envelope.beats.len()).max(a);
+        if b>a { envelope.beats[a..b].iter().filter(|v|**v>0.35).count() as f32/(b-a) as f32 } else { beat_density }
+    };
     for (index, shot) in scene.shots.iter_mut().enumerate() {
+        let start=(shot.start*fps).floor().max(0.0) as usize;
+        let end=(shot.end*fps).ceil().max(start as f32) as usize;
+        let local_energy=(sample_mean(&envelope.bass,start,end)*0.45+sample_mean(&envelope.mid,start,end)*0.35+sample_mean(&envelope.treble,start,end)*0.20).clamp(0.0,1.0);
+        let local_voice=sample_mean(&envelope.voice_activity,start,end).clamp(0.0,1.0);
+        let local_beats=sample_density(start,end).clamp(0.0,1.0);
         if shot.transition == "auto" {
             shot.transition = if shot.hook { "glitch".into() }
-                else if beat_density > 0.34 { if index % 2 == 0 { "whip".into() } else { "glitch".into() } }
-                else if voice > 0.32 { "crossfade".into() } else { "cinematic".into() };
+                else if local_voice > 0.42 { "crossfade".into() }
+                else if local_beats > 0.40 { if index % 2 == 0 { "whip".into() } else { "glitch".into() } }
+                else if local_energy > 0.58 { "flash".into() } else { "cinematic".into() };
         }
-        shot.camera_motion = (shot.camera_motion * (0.86 + energy * 0.28)).clamp(0.12, 1.0);
+        shot.camera_motion = (shot.camera_motion * (0.76 + local_energy * 0.35 + local_beats * 0.20 + local_voice * 0.08)).clamp(0.12, 1.0);
+        shot.transition_seconds = (shot.transition_seconds * (1.12 - local_beats * 0.55 + local_voice * 0.20)).clamp(0.08, 0.65);
     }
     for layer in &mut scene.layers {
         let span=(layer.end-layer.start).max(0.05);
@@ -227,17 +243,18 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:4.0,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
-        let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:vec![0.8;30],rms:vec![0.5;30],voice_activity:vec![0.1;30]};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:0.5,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false},Shot{id:"shot-2".into(),title:"THE REVEAL".into(),purpose:"Let the narration breathe".into(),asset:"assets/reveal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.5,end:1.0,transition:"auto".into(),transition_seconds:0.3,camera_motion:0.5,overlay_text:"THE REVEAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
+        let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:[vec![0.8;15],vec![0.0;15]].concat(),rms:vec![0.5;30],voice_activity:[vec![0.1;15],vec![0.9;15]].concat()};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");
         assert!(scene.layers[0].fade_in+scene.layers[0].fade_out<=9.0);
         assert!(scene.layers[0].beat_reactive>0.0);
         assert_eq!(scene.shots[0].transition,"whip");
+        assert_eq!(scene.shots[1].transition,"crossfade");
         assert!(scene.shots[0].camera_motion>0.5);
         let directed=scene.visual_layers();
-        assert_eq!(directed.iter().filter(|layer|layer.kind=="image").count(),1);
+        assert_eq!(directed.iter().filter(|layer|layer.kind=="image").count(),2);
         assert_eq!(directed.iter().find(|layer|layer.kind=="image").unwrap().media_type,"video");
-        assert_eq!(directed.iter().filter(|layer|layer.kind=="text").count(),2);
+        assert_eq!(directed.iter().filter(|layer|layer.kind=="text").count(),3);
     }
 }
