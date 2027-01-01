@@ -1,15 +1,15 @@
 {
   "id": "forged-in-code",
   "title": "Rust & Blood: Forged in Code",
-  "duration_seconds": 15,
+  "duration_seconds": 24,
   "width": 1920,
   "height": 1080,
   "fps": 60,
   "audio": {
     "source": "elevenlabs",
     "path": "../../assets/audio/forged-in-code.wav",
-    "voiceover_text": "No cameras. No timelines. Just Rust, Blood, and pure math.",
-    "sfx_prompt": "Deep sub-bass heartbeat pulse followed by heavy metallic anvil strike and industrial hum."
+    "voiceover_text": "Stop scrolling. This film has no camera. It begins with a signal, buried in a field of noise. The machine wakes. Circuits light up. Pressure builds. Sparks fly. Every beat changes the shot. Every cut moves the story forward. Chaos finds a rhythm. And code becomes something you can feel. A film, forged frame by frame.",
+    "sfx_prompt": "Cinematic techno-industrial sound design: deep sub-bass heartbeat, electrical startup surge, metallic impacts, fast rising whooshes, crackling sparks, short glitch stutters, a powerful final impact and a dark sustained tail. Build tension, then release."
   },
   "captions": "captions.json",
   "audio_data": "audio_data.json",
@@ -17,10 +17,10 @@
     {
       "kind": "vignette",
       "start": 0,
-      "end": 15,
-      "opacity": 0.7,
-      "fade_in": 1.2,
-      "fade_out": 1.5,
+      "end": 24,
+      "opacity": 0.62,
+      "fade_in": 0.35,
+      "fade_out": 0.65,
       "color": [
         0,
         0,
@@ -31,10 +31,10 @@
     {
       "kind": "grid",
       "start": 0.5,
-      "end": 14.5,
-      "opacity": 0.55,
-      "fade_in": 1.4,
-      "fade_out": 1.4,
+      "end": 24,
+      "opacity": 0.16,
+      "fade_in": 0.6,
+      "fade_out": 0.7,
       "color": [
         42,
         70,
@@ -45,10 +45,10 @@
     {
       "kind": "orb",
       "start": 0,
-      "end": 15,
-      "opacity": 0.95,
-      "fade_in": 0.8,
-      "fade_out": 1.2,
+      "end": 24,
+      "opacity": 0.18,
+      "fade_in": 0.3,
+      "fade_out": 0.5,
       "color": [
         238,
         116,
@@ -60,9 +60,9 @@
       "kind": "bars",
       "start": 1.5,
       "end": 13.5,
-      "opacity": 0.65,
-      "fade_in": 0.8,
-      "fade_out": 0.8,
+      "opacity": 0.26,
+      "fade_in": 0.35,
+      "fade_out": 0.45,
       "color": [
         70,
         165,
@@ -72,32 +72,12 @@
       "transition": "auto"
     },
     {
-      "kind": "text",
-      "start": 0.25,
-      "end": 5.5,
-      "opacity": 0.9,
-      "fade_in": 0.65,
-      "fade_out": 0.7,
-      "color": [
-        245,
-        226,
-        194
-      ],
-      "text": "FORGED IN CODE",
-      "x": 0.08,
-      "y": 0.12,
-      "layer_width": 0.84,
-      "layer_height": 0.22,
-      "beat_reactive": 0.18,
-      "transition": "auto"
-    },
-    {
       "kind": "waveform",
       "start": 2,
       "end": 14.2,
-      "opacity": 0.82,
-      "fade_in": 0.7,
-      "fade_out": 0.9,
+      "opacity": 0.42,
+      "fade_in": 0.3,
+      "fade_out": 0.4,
       "color": [
         70,
         165,
@@ -114,10 +94,10 @@
     {
       "kind": "particles",
       "start": 1,
-      "end": 14.8,
-      "opacity": 0.72,
-      "fade_in": 1,
-      "fade_out": 1.2,
+      "end": 24,
+      "opacity": 0.34,
+      "fade_in": 0.45,
+      "fade_out": 0.55,
       "color": [
         238,
         116,
@@ -127,7 +107,7 @@
       "y": 0.08,
       "layer_width": 0.84,
       "layer_height": 0.82,
-      "particle_count": 120,
+      "particle_count": 160,
       "beat_reactive": 0.65,
       "transition": "auto",
       "particle_behavior": "spiral"
@@ -136,9 +116,9 @@
       "kind": "bars",
       "start": 1.5,
       "end": 13.5,
-      "opacity": 0.65,
-      "fade_in": 0.8,
-      "fade_out": 0.8,
+      "opacity": 0.26,
+      "fade_in": 0.35,
+      "fade_out": 0.45,
       "color": [
         70,
         165,
@@ -154,10 +134,10 @@
     {
       "kind": "depth",
       "start": 0,
-      "end": 15,
-      "opacity": 0.2,
-      "fade_in": 1.2,
-      "fade_out": 1.2,
+      "end": 24,
+      "opacity": 0.12,
+      "fade_in": 0.5,
+      "fade_out": 0.6,
       "color": [
         34,
         74,
@@ -177,5 +157,96 @@
     }
   ],
   "auto_director": true,
-  "motion_blur": 0.12
+  "motion_blur": 0.12,
+  "story": {
+    "logline": "A single signal wakes a machine. Circuits ignite, pressure builds, chaos finds rhythm, and raw code becomes a film.",
+    "hook": "THIS ISN'T A VISUALIZER."
+  },
+  "shots": [
+    {
+      "id": "signal",
+      "title": "THE SIGNAL",
+      "purpose": "A cold open that interrupts the scroll and plants the question.",
+      "asset": "assets/circuit-board.jpg",
+      "start": 0,
+      "end": 4.2,
+      "transition": "glitch",
+      "transition_seconds": 0.2,
+      "camera_motion": 0.9,
+      "overlay_text": "IT STARTS WITH A SIGNAL.",
+      "hook": true
+    },
+    {
+      "id": "awakening",
+      "title": "THE MACHINE WAKES",
+      "purpose": "Reveal the scale of the machine as the narration turns.",
+      "asset": "assets/data-center.jpg",
+      "start": 4,
+      "end": 7.2,
+      "transition": "whip",
+      "transition_seconds": 0.2,
+      "camera_motion": 0.72,
+      "overlay_text": "THE MACHINE WAKES."
+    },
+    {
+      "id": "pressure",
+      "title": "PRESSURE",
+      "purpose": "A sharp energy spike: sparks, impact and a fast visual change.",
+      "asset": "assets/shower-of-sparks.jpg",
+      "start": 7,
+      "end": 10.5,
+      "transition": "glitch",
+      "transition_seconds": 0.14,
+      "camera_motion": 0.95,
+      "overlay_text": "PRESSURE BECOMES ENERGY."
+    },
+    {
+      "id": "the-forge",
+      "title": "THE FORGE",
+      "purpose": "A molten-metal image makes the 'forged' metaphor literal.",
+      "asset": "assets/molten-metal.jpg",
+      "start": 10.3,
+      "end": 13.8,
+      "transition": "flash",
+      "transition_seconds": 0.16,
+      "camera_motion": 0.7,
+      "overlay_text": "EVERY BEAT CHANGES THE SHOT."
+    },
+    {
+      "id": "pattern",
+      "title": "THE PATTERN",
+      "purpose": "Return to the circuit detail with a faster, more confident push-in.",
+      "asset": "assets/circuit-board.jpg",
+      "start": 13.6,
+      "end": 17.4,
+      "transition": "whip",
+      "transition_seconds": 0.18,
+      "camera_motion": 0.88,
+      "overlay_text": "CHAOS FINDS ITS RHYTHM."
+    },
+    {
+      "id": "purpose",
+      "title": "THE PURPOSE",
+      "purpose": "Widen the frame and let the story breathe before the reveal.",
+      "asset": "assets/data-center.jpg",
+      "start": 17.2,
+      "end": 20.6,
+      "transition": "crossfade",
+      "transition_seconds": 0.38,
+      "camera_motion": 0.58,
+      "overlay_text": "EVERY FRAME HAS A PURPOSE."
+    },
+    {
+      "id": "the-film",
+      "title": "THE FILM",
+      "purpose": "Final hero image and a decisive end-card reveal.",
+      "asset": "assets/shower-of-sparks.jpg",
+      "start": 20.4,
+      "end": 24,
+      "transition": "cinematic",
+      "transition_seconds": 0.42,
+      "camera_motion": 0.82,
+      "overlay_text": "A STORY. FORGED FRAME BY FRAME."
+    }
+  ]
 }
