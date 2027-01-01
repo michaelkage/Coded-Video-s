@@ -163,7 +163,7 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let mut text_data=String::new();let mut layer_data=layer_data;
     let mut image_data=Vec::<u8>::new();let mut image_meta=vec![0u32;scene.layers.len()*3];
     for (i,l) in scene.layers.iter().enumerate(){
-        let base=i*19;if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
+        let base=i*19;if l.kind=="particles"{layer_data[base+17]=i as f32;}if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
         if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());layer_data[base+17]=i as f32;}
     }
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
