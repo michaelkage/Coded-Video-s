@@ -30,6 +30,8 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           echo "BLOOD_TOOLCHAIN=0.0.28" >> "$GITHUB_ENV"
           echo "BLOOD_TOOLCHAIN_AUTO=1" >> "$GITHUB_ENV"
+      - name: Fetch licensed story imagery
+        run: bash scripts/fetch-story-assets.sh
       - name: Build Blood kernel
         run: |
           blood check blood-engine/
@@ -64,11 +66,11 @@ jobs:
           info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", media]))
           video = next(s for s in info["streams"] if s["codec_type"] == "video")
           audio = next(s for s in info["streams"] if s["codec_type"] == "audio")
-          assert int(video["nb_read_frames"]) == 900, f"expected 900 frames, got {video.get('nb_read_frames')}"
+          assert int(video["nb_read_frames"]) == 1440, f"expected 1440 frames, got {video.get('nb_read_frames')}"
           assert (video["width"], video["height"], video["r_frame_rate"], video["codec_name"]) == (1920, 1080, "60/1", "h264"), video
           assert audio["codec_name"] == "aac", audio
           duration = float(info["format"]["duration"])
-          assert 14.9 <= duration <= 15.2, f"unexpected duration: {duration}"
+          assert 23.9 <= duration <= 24.2, f"unexpected duration: {duration}"
           print(f"Verified {video['nb_read_frames']} frames, 1920x1080@60, AAC audio, {duration:.3f}s.")
           PY
           test -s docs/audio/forged-in-code.wav
@@ -89,8 +91,16 @@ jobs:
                   target.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(source, target)
                   layer["asset_url"] = relative.as_posix()
+          for shot in scene.get("shots", []):
+              source = (pathlib.Path("scenes/forged-in-code") / shot["asset"]).resolve()
+              source.relative_to(pathlib.Path.cwd().resolve())
+              relative = source.relative_to(pathlib.Path.cwd().resolve())
+              target = root / relative
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source, target)
+              shot["asset_url"] = relative.as_posix()
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[])}], "renders": renders}
+          data = {"version": 1, "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[]),"shots":scene.get("shots",[]),"story":scene.get("story",{})}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
           for value in [data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
               if not (root / value).is_file(): raise SystemExit("Missing published asset: " + value)
@@ -127,7 +137,7 @@ jobs:
           base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
           data = json.load(open(path))
           scene = data["scenes"][0]
-          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")]
+          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")] + [shot["asset_url"] for shot in scene.get("shots", []) if shot.get("asset_url")]
           for item in urls:
               with urllib.request.urlopen(base + item) as response:
                   if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")
@@ -144,7 +154,7 @@ jobs:
           probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", str(published)]))
           video = next(s for s in probe["streams"] if s["codec_type"] == "video")
           audio = next(s for s in probe["streams"] if s["codec_type"] == "audio")
-          assert int(video["nb_read_frames"]) == 900, video
+          assert int(video["nb_read_frames"]) == 1440, video
           assert (video["width"], video["height"], video["r_frame_rate"], video["codec_name"]) == (1920, 1080, "60/1", "h264"), video
           assert audio["codec_name"] == "aac", audio
           print(f"Published MP4 playback check passed: {video['nb_read_frames']} H.264 frames, 1920x1080@60, AAC audio; HTTP range supported.")
