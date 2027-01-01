@@ -42,7 +42,7 @@ mod fallback_tests {
         let path=std::env::temp_dir().join(format!("coded-video-fallback-{}.json",std::process::id()));
         write_fallback("A local fallback keeps rendering alive.",3.0,&path).unwrap();
         let words=load(&path).unwrap();
-        assert_eq!(words.len(),7);
+        assert_eq!(words.len(),6);
         assert!(words.iter().all(|c|c.start>=0.0&&c.end<=3.0&&c.end>c.start));
         let _=fs::remove_file(path);
     }
