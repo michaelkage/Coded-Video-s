@@ -14,7 +14,7 @@ pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, caption
     let cache_file = audio_path.with_extension("cache");
     if audio_path.exists() && captions_path.exists() && fs::read_to_string(&cache_file).map(|v| v == cache_key).unwrap_or(false) { return Ok(()); }
     let url = format!("https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128");
-    let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
+    let client = reqwest::blocking::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(45)).build()?;
     let response: Value = client.post(url).header("xi-api-key", key)
         .json(&serde_json::json!({"text":text,"model_id":"eleven_multilingual_v2"})).send()?.error_for_status()?.json()?;
     let encoded = response.get("audio_base64").and_then(Value::as_str).context("ElevenLabs omitted audio_base64")?;
@@ -55,7 +55,7 @@ pub fn generate_sound_effect(prompt: &str, duration: f32, output: &Path) -> Resu
     let cache_key = stable_hash(&format!("sfx|{prompt}|{duration:.3}"));
     let cache_file = output.with_extension("cache");
     if output.exists() && fs::read_to_string(&cache_file).map(|v| v == cache_key).unwrap_or(false) { return Ok(()); }
-    let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
+    let client = reqwest::blocking::Client::builder().connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(30)).build()?;
     let bytes = client.post("https://api.elevenlabs.io/v1/sound-generation").header("xi-api-key", key)
         .json(&serde_json::json!({"text":prompt,"duration_seconds":duration,"prompt_influence":0.35,"model_id":"eleven_text_to_sound_v3"}))
         .send()?.error_for_status()?.bytes()?;
