@@ -90,6 +90,7 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error --retry 8 --retry-delay 5 "$PAGE_URL" -o /tmp/player.html
           grep -q 'app.js' /tmp/player.html
+          for asset in app.js style.css pkg/coded_video.js pkg/coded_video_bg.wasm pkg/blood_engine.wasm; do curl --fail --silent --show-error "$PAGE_URL/$asset" -o /dev/null; done
           curl --fail --silent --show-error "$PAGE_URL/manifest.json" -o /tmp/manifest.json
           python3 - "$PAGE_URL" /tmp/manifest.json <<'PY'
           import json, sys, urllib.request
