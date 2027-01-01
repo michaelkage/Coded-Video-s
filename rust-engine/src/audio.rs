@@ -6,6 +6,29 @@ use std::{fs, path::Path};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEnvelope { pub fps: u32, pub bass: Vec<f32>, pub mid: Vec<f32>, pub treble: Vec<f32> }
 
+pub fn generate_procedural_wav(path: &Path, duration: f32, sample_rate: u32) -> Result<()> {
+    anyhow::ensure!(duration > 0.0 && duration <= 3600.0, "invalid procedural audio duration");
+    anyhow::ensure!(sample_rate >= 8000 && sample_rate <= 192000, "invalid sample rate");
+    if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+    let spec = hound::WavSpec { channels: 2, sample_rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
+    let mut writer = hound::WavWriter::create(path, spec)?;
+    let total = (duration * sample_rate as f32) as usize;
+    for i in 0..total {
+        let t = i as f32 / sample_rate as f32;
+        let beat = (std::f32::consts::TAU * 1.65 * t).sin().max(0.0).powi(5);
+        let strike_age = (t - 6.15).max(0.0);
+        let strike = if t >= 6.15 { (-strike_age * 5.0).exp() * (std::f32::consts::TAU * 930.0 * strike_age).sin() } else { 0.0 };
+        let hum = (std::f32::consts::TAU * 54.0 * t).sin() * 0.12;
+        let sub = (std::f32::consts::TAU * 39.0 * t).sin() * beat * 0.42;
+        let sample = (hum + sub + strike * 0.55).clamp(-0.95, 0.95);
+        let pcm = (sample * i16::MAX as f32) as i16;
+        writer.write_sample(pcm)?;
+        writer.write_sample(pcm)?;
+    }
+    writer.finalize()?;
+    Ok(())
+}
+
 pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
     let mut reader = hound::WavReader::open(path).with_context(|| format!("opening WAV {}", path.display()))?;
     let spec = reader.spec();
