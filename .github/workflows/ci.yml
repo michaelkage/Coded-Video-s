@@ -14,6 +14,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust-engine
+      - name: Check browser syntax and scene data
+        run: |
+          node --check docs/app.js
+          python3 -m json.tool scenes/forged-in-code/scene.json >/dev/null
+          python3 -m json.tool scenes/forged-in-code/captions.json >/dev/null
+          python3 -m json.tool scenes/forged-in-code/audio_data.json >/dev/null
       - name: Check and test
         run: |
           cargo test --manifest-path rust-engine/Cargo.toml
