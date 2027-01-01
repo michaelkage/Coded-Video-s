@@ -122,7 +122,7 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,time:f32,bass:f32,mid:f32,
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
             3=>{let edge=(((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt()/0.707).clamp(0.0,1.0);edge*edge*0.65},
-            6=>{let wave=(time*5.0+local_x*std::f32::consts::TAU*3.0).sin()*0.55+(time*2.3+local_x*std::f32::consts::TAU*7.0).sin()*0.2;let center=0.5+wave*amplitude*(0.3+bass*0.7);if(local_y-center).abs()<0.008+treble*0.012{0.75+beat*0.25}else{0.0}},
+            6=>{let wave=(time*5.0+local_x*std::f32::consts::TAU*3.0).sin()*0.55+(time*2.3+local_x*std::f32::consts::TAU*7.0).sin()*0.2;let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
             _=>0.0
         }*alpha;
         if strength>0.001{let i=xpix*4;let a=if kind==3{[0.0,0.0,0.0]}else{color};blend_pixel(row,i,a,strength);}
