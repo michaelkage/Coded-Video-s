@@ -3,3 +3,4 @@
 .stage video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#050505}.stage video[hidden]{display:none}
 
 .stage canvas[hidden]{display:none}
+\n.layer-monitor{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-top:0;background:#101013;color:var(--muted);font-size:10px}.layer-monitor strong{color:var(--amber);font-weight:700}.layer-monitor #audioMetrics{margin-left:auto;color:var(--ink)}\n
