@@ -19,7 +19,7 @@ function draw(t){
   previousFramePixels=new Uint8ClampedArray(bytes);ctx.putImageData(frame,0,0)
  }
  else{const w=canvas.width,h=canvas.height,cx=w/2,cy=h*.52,r=Math.min(w,h)*(.12+b.bass*.12),g=ctx.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const d=Math.hypot(x-cx,y-cy),ring=clamp(1-Math.abs(d-r-Math.sin(t*5)*b.mid*9)/(5+b.bass*13)),glow=clamp(1-d/(Math.min(w,h)*.7))*(.12+b.bass*.2),i=(y*w+x)*4;g.data[i]=8+glow*35+ring*150;g.data[i+1]=8+glow*12+ring*35;g.data[i+2]=11+glow*10+ring*24;g.data[i+3]=255}ctx.putImageData(g,0,0)}
- ctx.fillStyle="#d97706";ctx.textAlign="center";ctx.font="bold 25px ui-monospace";if(cc){const caption=sceneCaptions.find(c=>t>=c.start&&t<c.end);if(caption)ctx.fillText(caption.text,canvas.width/2,canvas.height*.79)}
+ ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="700 "+Math.max(15,Math.round(canvas.height*.032))+"px ui-monospace";ctx.shadowColor="#000";ctx.shadowBlur=8;if(cc){const caption=sceneCaptions.find(c=>t>=c.start&&t<c.end);if(caption)ctx.fillText(caption.text,canvas.width/2,canvas.height*.94)}ctx.shadowBlur=0;
  $("#audioMetrics").textContent="BASS "+Math.round(b.bass*100)+" · BEAT "+Math.round(b.beat*100)+" · VOICE "+Math.round(b.voice*100)+" · RMS "+Math.round(b.rms*100);
 }
 function now(){return activeMedia==="mp4"?video.currentTime:(playing?(audio.src?audio.currentTime:(performance.now()-started)/1000+offset):offset)}

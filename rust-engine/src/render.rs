@@ -231,7 +231,7 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn draw_caption(pixels:&mut[u8],width:u32,height:u32,caption:Option<&Caption>){
-    let Some(c)=caption else{return};draw_text_layer(pixels,width as usize,height as usize,&c.text,0.05,0.72,0.9,0.2,[238.0,116.0,24.0],1.0);
+    let Some(c)=caption else{return};draw_text_layer(pixels,width as usize,height as usize,&c.text,0.08,0.89,0.84,0.08,[255.0,255.0,255.0],1.0);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
