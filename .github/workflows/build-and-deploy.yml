@@ -33,7 +33,7 @@ jobs:
       - name: Build Blood kernel
         run: |
           blood check blood-engine/
-          mkdir -p docs/pkg docs/renders out
+          mkdir -p docs/pkg docs/renders docs/audio docs/data
           blood build blood_engine.main --target wasm32-unknown-unknown --cdylib -o docs/pkg/blood_engine.wasm
       - name: Build Rust WebAssembly
         run: |
@@ -44,24 +44,33 @@ jobs:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
-          mkdir -p docs/audio docs/data
           cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
           frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=noprint_wrappers=1:nokey=1 docs/renders/forged-in-code.mp4)
           test "$frames" = "900" || { echo "Expected 900 video frames, got $frames"; exit 1; }
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,codec_name -of csv=p=0 docs/renders/forged-in-code.mp4 | grep -qx '1920,1080,60/1,h264'
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 docs/renders/forged-in-code.mp4 | grep -qx aac
           duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 docs/renders/forged-in-code.mp4)
           awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.2) exit 1 }'
+          test -s docs/audio/forged-in-code.wav
+          test -s docs/data/forged-in-code-audio.json
       - name: Generate media manifest
         run: |
           python3 - <<'PY'
           import json, pathlib
           root = pathlib.Path("docs")
+          scene = json.loads(pathlib.Path("scenes/forged-in-code/scene.json").read_text())
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "scenes": [{"id":"forged-in-code","title":"Rust & Blood: Forged in Code","duration_seconds":15,"width":1920,"height":1080,"fps":60,"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":json.loads(pathlib.Path("scenes/forged-in-code/scene.json").read_text()).get("layers",[])}], "renders": renders}
+          data = {"version": 1, "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[])}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
+          for value in [data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
+              if not (root / value).is_file(): raise SystemExit("Missing published asset: " + value)
+          print("Player manifest and all referenced files verified.")
           PY
+          node --check docs/app.js
+          test -s docs/index.html
+          test -s docs/style.css
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs
@@ -74,3 +83,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke test published player and media
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 8 --retry-delay 5 "$PAGE_URL" -o /tmp/player.html
+          grep -q 'app.js' /tmp/player.html
+          curl --fail --silent --show-error "$PAGE_URL/manifest.json" -o /tmp/manifest.json
+          python3 - "$PAGE_URL" /tmp/manifest.json <<'PY'
+          import json, sys, urllib.request
+          base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
+          data = json.load(open(path))
+          scene = data["scenes"][0]
+          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"]] + [r["url"] for r in data["renders"]]
+          for item in urls:
+              with urllib.request.urlopen(base + item) as response:
+                  if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")
+                  if item.endswith(".mp4") and response.headers.get("Content-Length") == "0": raise SystemExit("Empty MP4: " + item)
+          print("Published player, WASM, audio, captions and MP4 all returned HTTP 200.")
+          PY
