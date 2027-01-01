@@ -236,7 +236,7 @@ pub fn draw_caption(pixels:&mut[u8],width:u32,height:u32,caption:Option<&Caption
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioEnvelope,captions:&[Caption],output:&std::path::Path,scene_root:&std::path::Path)->anyhow::Result<()>{
-    use std::{collections::HashMap,io::Write,process::{Command,Stdio}};
+    use std::{collections::HashMap,io::{Read,Write},process::{Child,ChildStdout,Command,Stdio}};
     let w=scene.width as usize;let h=scene.height as usize;let cache=SpatialCache::new(scene.width,scene.height);
     let visual_layers=scene.visual_layers();
     let layer_data:Vec<f32>=visual_layers.iter().flat_map(|l|[
@@ -249,12 +249,25 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         0.0,0.0,l.beat_reactive
     ]).collect();
     let mut text_data=String::new();let mut layer_data=layer_data;
+    struct VideoDecoder { child: Child, stdout: ChildStdout, offset: usize, frame_bytes: usize }
     let mut image_data=Vec::<u8>::new();let mut image_meta=vec![0u32;visual_layers.len()*3];
     let mut decoded_assets=HashMap::<String,(u32,u32,u32)>::new();
+    let mut video_decoders:Vec<Option<VideoDecoder>>=(0..visual_layers.len()).map(|_|None).collect();
+    let frame_bytes=w*h*4;
     for (i,l) in visual_layers.iter().enumerate(){
         let base=i*19;layer_data[base+17]=i as f32;
         if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
-        if l.kind=="image"{
+        if l.kind=="image" && l.media_type=="video" {
+            let offset=image_data.len();image_data.resize(offset+frame_bytes,0);
+            image_meta[i*3]=offset as u32;image_meta[i*3+1]=scene.width;image_meta[i*3+2]=scene.height;
+            let source_offset=l.source_offset.to_string();let frame_limit=(((l.end-l.start)*scene.fps as f32).ceil() as u64).to_string();
+            let filter=format!("setpts=PTS/{:.4},fps={},scale={}:{}:force_original_aspect_ratio=increase,crop={}:{},setsar=1",l.playback_rate,scene.fps,w,h,w,h);
+            let mut child=Command::new("ffmpeg").args(["-v","error","-ss",&source_offset,"-i"]).arg(scene_root.join(&l.asset))
+                .args(["-an","-vf",&filter,"-frames:v",&frame_limit,"-f","rawvideo","-pix_fmt","rgba","pipe:1"])
+                .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().with_context(||format!("starting video shot decoder for {}",l.asset))?;
+            let stdout=child.stdout.take().context("video shot decoder did not expose stdout")?;
+            video_decoders[i]=Some(VideoDecoder{child,stdout,offset,frame_bytes});
+        } else if l.kind=="image" {
             if let Some(&(offset,iw,ih))=decoded_assets.get(&l.asset){
                 image_meta[i*3]=offset;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;
             }else{
@@ -282,6 +295,15 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
         let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
         let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
+        for (layer_index,decoder) in video_decoders.iter_mut().enumerate() {
+            if let Some(decoder)=decoder {
+                let layer=&visual_layers[layer_index];
+                if time>=layer.start && time<layer.end {
+                    let range=decoder.offset..decoder.offset+decoder.frame_bytes;
+                    decoder.stdout.read_exact(&mut image_data[range]).with_context(||format!("reading video shot {} at {:.3}s",layer.asset,time))?;
+                }
+            }
+        }
         let stage=std::time::Instant::now();render_frame_into(&mut pixels,&cache,time,reactive,mid,treble);base_time+=stage.elapsed();
         let stage=std::time::Instant::now();composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_time+=stage.elapsed();
         let stage=std::time::Instant::now();draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));caption_time+=stage.elapsed();
@@ -294,5 +316,6 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         base_time.as_secs_f64(),composite_time.as_secs_f64(),caption_time.as_secs_f64(),pipe_time.as_secs_f64(),wall_time.as_secs_f64());
     eprintln!("render profile per frame: base={:.2}ms composite={:.2}ms pipe={:.2}ms; measured throughput={:.1} fps",
         base_time.as_secs_f64()*1000.0/frames,composite_time.as_secs_f64()*1000.0/frames,pipe_time.as_secs_f64()*1000.0/frames,frames/total.as_secs_f64());
+    for decoder in video_decoders.iter_mut().flatten(){let _=decoder.child.kill();let _=decoder.child.wait();}
     drop(stdin);let status=child.wait()?;anyhow::ensure!(status.success(),"FFmpeg encoding failed: {status}");Ok(())
 }
