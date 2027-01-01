@@ -143,7 +143,7 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
     let reveal=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
     let reveal_px=((x1.saturating_sub(x0)) as f32*reveal).ceil() as usize;
     for y in y0.min(h)..y1{
-        let local_y=(y-y0) as f32/dh as f32;let mut sy=((ih as f32-crop_h)*0.5+local_y*crop_h+pan_y).clamp(0.0,(ih-1) as f32);
+        let local_y=(y-y0) as f32/dh as f32;let sy=((ih as f32-crop_h)*0.5+local_y*crop_h+pan_y).clamp(0.0,(ih-1) as f32);
         let glitch_band=if style==10&&((y.saturating_sub(y0)/(dh/36).max(1))%7==0){(time*91.0+y as f32*0.37).sin()*iw as f32*0.028*(1.0-reveal)}else{0.0};
         for x in x0.min(w)..x1{
             if (style==9||style==5)&&x>=x0+reveal_px{continue;}
@@ -159,8 +159,6 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
             if style==10&&reveal<0.92&&((y/5)%9==0){a*=0.18;}
             blend_pixel(pixels,di,color,a);
         }
-        sy=sy.max(0.0);
-        let _=sy;
     }
 }
 fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,lw:f32,yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){

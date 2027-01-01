@@ -59,7 +59,7 @@
     {
       "kind": "bars",
       "start": 1.5,
-      "end": 13.5,
+      "end": 22.8,
       "opacity": 0.26,
       "fade_in": 0.35,
       "fade_out": 0.45,
@@ -74,7 +74,7 @@
     {
       "kind": "waveform",
       "start": 2,
-      "end": 14.2,
+      "end": 23.2,
       "opacity": 0.42,
       "fade_in": 0.3,
       "fade_out": 0.4,
@@ -115,7 +115,7 @@
     {
       "kind": "bars",
       "start": 1.5,
-      "end": 13.5,
+      "end": 22.8,
       "opacity": 0.26,
       "fade_in": 0.35,
       "fade_out": 0.45,
@@ -173,7 +173,7 @@
       "transition": "glitch",
       "transition_seconds": 0.2,
       "camera_motion": 0.9,
-      "overlay_text": "IT STARTS WITH A SIGNAL.",
+      "overlay_text": "",
       "hook": true
     },
     {
