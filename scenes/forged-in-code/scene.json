@@ -1,11 +1,70 @@
 {
-  "id":"forged-in-code",
-  "title":"Rust & Blood: Forged in Code",
-  "duration_seconds":15.0,
-  "width":1920,
-  "height":1080,
-  "fps":60,
-  "audio":{"source":"procedural","path":"../../assets/audio/forged-in-code.wav","voiceover_text":"No cameras. No timelines. Just Rust, Blood, and pure math.","sfx_prompt":"Deep sub-bass heartbeat pulse followed by heavy metallic anvil strike and industrial hum."},
-  "captions":"captions.json",
-  "audio_data":"audio_data.json"
+  "id": "forged-in-code",
+  "title": "Rust & Blood: Forged in Code",
+  "duration_seconds": 15,
+  "width": 1920,
+  "height": 1080,
+  "fps": 60,
+  "audio": {
+    "source": "elevenlabs",
+    "path": "../../assets/audio/forged-in-code.wav",
+    "voiceover_text": "No cameras. No timelines. Just Rust, Blood, and pure math.",
+    "sfx_prompt": "Deep sub-bass heartbeat pulse followed by heavy metallic anvil strike and industrial hum."
+  },
+  "captions": "captions.json",
+  "audio_data": "audio_data.json",
+  "layers": [
+    {
+      "kind": "vignette",
+      "start": 0,
+      "end": 15,
+      "opacity": 0.7,
+      "fade_in": 1.2,
+      "fade_out": 1.5,
+      "color": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "kind": "grid",
+      "start": 0.5,
+      "end": 14.5,
+      "opacity": 0.55,
+      "fade_in": 1.4,
+      "fade_out": 1.4,
+      "color": [
+        42,
+        70,
+        88
+      ]
+    },
+    {
+      "kind": "orb",
+      "start": 0,
+      "end": 15,
+      "opacity": 0.95,
+      "fade_in": 0.8,
+      "fade_out": 1.2,
+      "color": [
+        238,
+        116,
+        24
+      ]
+    },
+    {
+      "kind": "bars",
+      "start": 1.5,
+      "end": 13.5,
+      "opacity": 0.65,
+      "fade_in": 0.8,
+      "fade_out": 0.8,
+      "color": [
+        70,
+        165,
+        190
+      ]
+    }
+  ]
 }
