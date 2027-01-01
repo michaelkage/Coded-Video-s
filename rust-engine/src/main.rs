@@ -23,7 +23,7 @@ fn main()->Result<()>{
             let source_path=root.join(&s.audio.path);
             let wav_path=std::env::temp_dir().join(format!("coded-video-{}.wav",s.id));
             match s.audio.source.as_str(){
-                "procedural"=>{if !source_path.exists(){audio::generate_procedural_wav(&source_path,s.duration_seconds,48000)?;}else if source_path.extension().and_then(|x|x.to_str())!=Some("wav"){audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
+                "procedural"=>{if !source_path.exists(){audio::generate_procedural_wav(&source_path,s.duration_seconds,48000)?;}fs::copy(&source_path,&wav_path)?;}
                 "local"=>{if source_path.extension().and_then(|x|x.to_str())==Some("wav"){fs::copy(&source_path,&wav_path)?;}else{audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
                 "url"=>{let downloaded=std::env::temp_dir().join(format!("coded-video-{}-source.media",s.id));audio_ingest::download_media(&s.audio.url,&downloaded)?;audio_ingest::convert_to_wav(&downloaded,&wav_path)?;}
                 "elevenlabs"=>{
