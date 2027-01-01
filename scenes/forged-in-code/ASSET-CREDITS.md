@@ -1,6 +1,6 @@
-# Story image credits
+# Story media credits
 
-The sample film uses the following images. They are downloaded by `scripts/fetch-story-assets.sh` at render time so binary assets are not committed to the repository. All images are used under the listed Creative Commons licenses; the rendered video and redistributed copies must preserve compatible attribution/share-alike terms.
+The sample film uses the following still images and moving footage. They are downloaded by `scripts/fetch-story-assets.sh` at render time so binary assets are not committed to the repository. All images are used under the listed Creative Commons licenses; the rendered video and redistributed copies must preserve compatible attribution/share-alike terms.
 
 | Asset | Creator | Source | License |
 |---|---|---|---|

@@ -227,7 +227,7 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:4.0,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:4.0,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
         let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:vec![0.8;30],rms:vec![0.5;30],voice_activity:vec![0.1;30]};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");
@@ -237,6 +237,7 @@ mod director_tests {
         assert!(scene.shots[0].camera_motion>0.5);
         let directed=scene.visual_layers();
         assert_eq!(directed.iter().filter(|layer|layer.kind=="image").count(),1);
+        assert_eq!(directed.iter().find(|layer|layer.kind=="image").unwrap().media_type,"video");
         assert_eq!(directed.iter().filter(|layer|layer.kind=="text").count(),2);
     }
 }
