@@ -179,8 +179,10 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
         if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,3.0) as u8);continue;}
-        let x_start=((layer[9].clamp(0.0,1.0)*w as f32).ceil() as usize).min(w);
-        let x_end=(((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).floor() as usize+1).min(w);
+        let mut x_start=((layer[9].clamp(0.0,1.0)*w as f32).ceil() as usize).min(w);
+        let mut x_end=(((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).floor() as usize+1).min(w);
+        let reveal=((x_end.saturating_sub(x_start) as f32)*fi).ceil() as usize;
+        if style==5 {x_end=(x_start+reveal).min(w);} else if style==6 {x_start=x_end.saturating_sub(reveal);}
         let y_start=((layer[10].clamp(0.0,1.0)*h as f32).ceil() as usize).min(h);
         let y_end=(((layer[10]+layer[12]).clamp(0.0,1.0)*h as f32).floor() as usize+1).min(h);
         if x_end<=x_start||y_end<=y_start{continue;}
