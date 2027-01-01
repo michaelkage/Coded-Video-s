@@ -16,9 +16,9 @@ pub fn render_frame(time: f32, width: u32, height: u32, bass: f32, mid: f32, tre
 }
 
 #[wasm_bindgen]
-pub fn render_frame_composited(time: f32, width: u32, height: u32, bass: f32, mid: f32, treble: f32, layers: &[f32]) -> Vec<u8> {
+pub fn render_frame_composited(time: f32, width: u32, height: u32, bass: f32, mid: f32, treble: f32, beat: f32, layers: &[f32], text: &str, images: &[u8], image_meta: &[u32]) -> Vec<u8> {
     let mut pixels = render::render_frame(time, width, height, bass, mid, treble);
-    render::composite_layer_data(&mut pixels, width, height, time, bass, mid, treble, layers);
+    render::composite_layer_data(&mut pixels, width, height, time, bass, mid, treble, beat, layers, text, images, image_meta);
     pixels
 }
 
@@ -50,10 +50,10 @@ mod tests {
 
     #[test]
     fn composited_renderer_matches_shared_native_kernel() {
-        let layers = [0.0, 0.0, 2.0, 0.8, 0.4, 0.4, 238.0, 116.0, 24.0];
-        let direct = render_frame_composited(0.8, 64, 48, 0.7, 0.3, 0.2, &layers);
+        let layers = [0.0, 0.0, 2.0, 0.8, 0.4, 0.4, 238.0, 116.0, 24.0, 0.1, 0.1, 0.8, 0.8, 0.5, 96.0, 0.0, 0.0, 0.0, 0.0];
+        let direct = render_frame_composited(0.8, 64, 48, 0.7, 0.3, 0.2, 0.0, &layers, "", &[], &[]);
         let mut expected = render::render_frame(0.8, 64, 48, 0.7, 0.3, 0.2);
-        render::composite_layer_data(&mut expected, 64, 48, 0.8, 0.7, 0.3, 0.2, &layers);
+        render::composite_layer_data(&mut expected, 64, 48, 0.8, 0.7, 0.3, 0.0, &layers, "", &[], &[]);
         assert_eq!(direct, expected);
     }
 
@@ -61,7 +61,7 @@ mod tests {
     fn transition_is_zero_at_fade_in_start() {
         let layers = [0.0, 0.0, 2.0, 1.0, 1.0, 0.0, 255.0, 255.0, 255.0];
         let base = render::render_frame(0.0, 64, 48, 0.5, 0.2, 0.1);
-        assert_eq!(render_frame_composited(0.0, 64, 48, 0.5, 0.2, 0.1, &layers), base);
+        assert_eq!(render_frame_composited(0.0, 64, 48, 0.5, 0.2, 0.1, 0.0, &layers, "", &[], &[]), base);
     }
 
     #[test]
