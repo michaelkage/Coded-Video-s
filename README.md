@@ -4,14 +4,14 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- Scene metadata, eight independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
+- Scene metadata, nine independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), selectable fade easing, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles and depth haze, beat- and voice-reactive scene changes, caption drawing, and strict FFmpeg MP4/audio muxing with the ultrafast H.264 preset.
-- Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. The latest optimized 1080p CI render completed 900 frames in 14.97 seconds (60.1 measured FPS) on the GitHub Actions runner; actual throughput varies with hardware.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles and depth haze), cinematic/smooth/eased/wipe/flash transitions, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles, audio-directed pacing and beat/voice-reactive intensity, caption drawing, optional FFmpeg motion blur, and strict H.264 MP4/audio muxing.
+- Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. Native rendering reuses spatial data and decoded assets, profiles each render pass, and processes bounded frame batches across Rayon workers selected from available hardware; measured throughput is recorded per CI render.
 - Local WAV and HTTP(S) audio import, plus optional ElevenLabs timestamped TTS and sound-effect generation with automatic local audio fallback.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
-- Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, and WebM recording.
+- Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, WebM recording, layer timeline/editor, live opacity/timing/transition controls, preview resolution, motion blur and export bitrate settings. A bounded eight-frame cache speeds up repeated timeline scrubbing.
 - CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 900-frame starter scene, and verifies frame count, duration, and AAC audio before deployment.
 
 ## Requirements
@@ -32,7 +32,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- parity-probe --output /tmp/n
 cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
 ```
 
-The starter scene uses ElevenLabs when `ELEVENLABS_API_KEY` is configured in GitHub repository Actions secrets; otherwise it generates a 48 kHz procedural WAV automatically. The published render is checked for exactly 900 frames, a roughly 15-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
+The starter scene tries ElevenLabs when `ELEVENLABS_API_KEY` is configured; missing keys, quota exhaustion, rate limits, provider errors, malformed responses or conversion failures automatically use a 48 kHz procedural WAV. Optional SFX failures retain the voice-only track. Generated voice, SFX and aligned captions are cached in GitHub Actions by scene configuration to avoid repeated free-tier usage. The published render is checked for exactly 900 frames, a roughly 15-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
 
 Analyze a WAV into 60 Hz frequency envelopes, including bass/mid/treble, adaptive spectral-flux beat pulses, RMS and smoothed speech-activity likelihood:
 
@@ -73,7 +73,7 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - Whisper is an optional external whisper.cpp CLI binary, not bundled into the repository.
 - ElevenLabs API access is optional and incurs provider usage charges; credentials are never stored in the repository.
 - Caption generation from Whisper is segment-level; ElevenLabs TTS uses character alignment grouped into words.
-- The browser currently has one authored starter scene; the manifest can list additional scenes and rendered MP4s. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out and ease-in-out curves. Particle layers support deterministic drift, orbit, burst and spiral motion. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
+- The browser currently has one authored starter scene; the manifest can list additional scenes and rendered MP4s. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe and flash styles. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
 - CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 900-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
 
 ## Layout
