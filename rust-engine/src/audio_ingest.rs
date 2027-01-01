@@ -33,6 +33,7 @@ pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, caption
         let ch = chars[i].as_str().unwrap_or("");
         let start = starts[i].as_f64().unwrap_or(0.0) as f32;
         let end = ends[i].as_f64().unwrap_or(start as f64) as f32;
+        anyhow::ensure!(start.is_finite() && end.is_finite() && start >= 0.0 && end >= start, "invalid ElevenLabs character timing at index {i}");
         if ch.chars().all(char::is_whitespace) {
             if !word.is_empty() { captions.push(Caption { start: word_start, end: word_end.max(word_start + 0.01), text: std::mem::take(&mut word) }); }
         } else {
