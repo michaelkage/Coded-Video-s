@@ -45,7 +45,7 @@ jobs:
         run: |
           cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
           mkdir -p docs/audio docs/data
-          cp assets/audio/forged-in-code.wav docs/audio/forged-in-code.wav
+          cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
           frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=noprint_wrappers=1:nokey=1 docs/renders/forged-in-code.mp4)
