@@ -40,12 +40,19 @@ jobs:
           cargo install wasm-pack --locked
           wasm-pack build rust-engine --target web --out-dir ../docs/pkg --out-name coded_video --release
       - name: Render starter scene
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
           mkdir -p docs/audio docs/data
           cp assets/audio/forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
+          frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=noprint_wrappers=1:nokey=1 docs/renders/forged-in-code.mp4)
+          test "$frames" = "900" || { echo "Expected 900 video frames, got $frames"; exit 1; }
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 docs/renders/forged-in-code.mp4 | grep -qx aac
+          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 docs/renders/forged-in-code.mp4)
+          awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.2) exit 1 }'
       - name: Generate media manifest
         run: |
           python3 - <<'PY'
