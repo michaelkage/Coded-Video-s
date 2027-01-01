@@ -180,13 +180,16 @@
       "id": "awakening",
       "title": "THE MACHINE WAKES",
       "purpose": "Reveal the scale of the machine as the narration turns.",
-      "asset": "assets/data-center.jpg",
+      "asset": "assets/lunar-data-centers.webm",
       "start": 4,
       "end": 7.2,
       "transition": "auto",
       "transition_seconds": 0.2,
       "camera_motion": 0.72,
-      "overlay_text": "THE MACHINE WAKES."
+      "overlay_text": "THE MACHINE WAKES.",
+      "media_type": "video",
+      "source_offset": 0,
+      "playback_rate": 1
     },
     {
       "id": "pressure",
