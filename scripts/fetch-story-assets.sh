@@ -13,8 +13,8 @@ fetch() {
 optimize_still() {
   local source="$1" output="$2"
   if [[ ! -s "$output" || "$source" -nt "$output" ]]; then
-    ffmpeg -hide_banner -loglevel error -y -i "$source" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -q:v 3 "$output.tmp"
-    mv "$output.tmp" "$output"
+    ffmpeg -hide_banner -loglevel error -y -i "$source" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -q:v 3 "$output.tmp.jpg"
+    mv "$output.tmp.jpg" "$output"
   fi
 }
 fetch "https://upload.wikimedia.org/wikipedia/commons/c/c4/Macro_circuit_board.JPG" "$DEST/circuit-board.source.jpg"
@@ -28,7 +28,7 @@ optimize_still "$DEST/shower-of-sparks.source.jpg" "$DEST/shower-of-sparks.jpg"
 optimize_still "$DEST/molten-metal.source.jpg" "$DEST/molten-metal.jpg"
 if [[ ! -s "$DEST/data-center.jpg" || "$DEST/data-center.webp" -nt "$DEST/data-center.jpg" ]]; then
   ffmpeg -hide_banner -loglevel error -y -i "$DEST/data-center.webp" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -q:v 3 "$DEST/data-center.jpg.tmp.jpg"
-  mv "$DEST/data-center.jpg.tmp" "$DEST/data-center.jpg"
+  mv "$DEST/data-center.jpg.tmp.jpg" "$DEST/data-center.jpg"
 fi
 for file in circuit-board.jpg shower-of-sparks.jpg data-center.jpg molten-metal.jpg welding.webm lunar-data-centers.webm; do
   test -s "$DEST/$file" || { echo "Missing story asset: $file" >&2; exit 1; }
