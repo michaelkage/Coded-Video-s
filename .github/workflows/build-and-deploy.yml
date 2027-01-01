@@ -28,6 +28,7 @@ jobs:
           sudo apt-get install -y ffmpeg clang lld
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          echo "BLOOD_TOOLCHAIN=0.0.28" >> "$GITHUB_ENV"
           echo "BLOOD_TOOLCHAIN_AUTO=1" >> "$GITHUB_ENV"
       - name: Build Blood kernel
         run: |
