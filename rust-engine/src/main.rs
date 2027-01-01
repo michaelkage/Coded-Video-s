@@ -43,6 +43,10 @@ fn main()->Result<()>{
                 }
                 _=>unreachable!()
             }
+            let padded_path=wav_path.with_extension("padded.wav");
+            let pad_status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&wav_path).args(["-af","apad","-ar","48000","-ac","2","-c:a","pcm_s16le","-t"]).arg(s.duration_seconds.to_string()).arg(&padded_path).status().context("FFmpeg is required to pad audio to the scene duration")?;
+            anyhow::ensure!(pad_status.success(), "audio duration normalization failed: {pad_status}");
+            fs::rename(&padded_path,&wav_path)?;
             let envelope_path=root.join(&s.audio_data);
             let mut envelope:audio::AudioEnvelope=if s.audio.source == "elevenlabs" { audio::analyze_wav(&wav_path,s.fps)? } else if envelope_path.exists(){serde_json::from_slice(&fs::read(&envelope_path)?)?}else{audio::analyze_wav(&wav_path,s.fps)?};
             if envelope.bass.len()<s.frame_count() as usize||envelope.mid.len()<s.frame_count() as usize||envelope.treble.len()<s.frame_count() as usize{
