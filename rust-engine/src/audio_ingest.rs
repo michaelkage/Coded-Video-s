@@ -127,3 +127,55 @@ fn stable_hash(value: &str) -> String {
     for byte in value.as_bytes() { hash = (hash ^ *byte as u64).wrapping_mul(0x100000001b3); }
     format!("{hash:016x}")
 }
+
+/// Best-effort ElevenLabs generation with a guaranteed local WAV fallback.
+/// Returns true when provider audio was used, false when procedural audio was used.
+pub fn generate_voiceover_with_fallback(text:&str,voice_id:&str,sfx_prompt:&str,duration:f32,audio_path:&Path,wav_path:&Path,captions_path:&Path)->Result<bool> {
+    let attempt=(||->Result<()> {
+        generate_voiceover(text,voice_id,audio_path,captions_path)?;
+        let voice_for_mix=if sfx_prompt.trim().is_empty(){audio_path.to_path_buf()}else{
+            let sfx=wav_path.with_extension("sfx.mp3");
+            let mixed=wav_path.with_extension("mixed.mp3");
+            match generate_sound_effect(sfx_prompt,duration.min(30.0).max(0.5),&sfx) {
+                Ok(())=>match mix_audio_layers(audio_path,&sfx,&mixed) {
+                    Ok(())=>mixed,
+                    Err(error)=>{eprintln!("Optional SFX mix failed ({error:#}); retaining voiceover.");audio_path.to_path_buf()}
+                },
+                Err(error)=>{eprintln!("Optional SFX generation failed ({error:#}); retaining voiceover.");audio_path.to_path_buf()}
+            }
+        };
+        convert_to_wav(&voice_for_mix,wav_path)?;
+        Ok(())
+    })();
+    match attempt {
+        Ok(())=>Ok(true),
+        Err(error)=>{
+            eprintln!("ElevenLabs unavailable ({error:#}); using local procedural audio.");
+            crate::audio::generate_procedural_wav(wav_path,duration,48000)?;
+            if !captions_path.exists() || crate::captions::load(captions_path).is_err() {
+                crate::captions::write_fallback(text,duration,captions_path)?;
+            }
+            Ok(false)
+        }
+    }
+}
+
+#[cfg(test)]
+mod fallback_tests {
+    use super::*;
+    #[test]
+    fn missing_provider_key_produces_valid_local_audio_and_captions() {
+        let previous=std::env::var("ELEVENLABS_API_KEY").ok();
+        std::env::remove_var("ELEVENLABS_API_KEY");
+        let stem=std::env::temp_dir().join(format!("coded-video-provider-fallback-{}",std::process::id()));
+        let audio=stem.with_extension("mp3");
+        let wav=stem.with_extension("wav");
+        let captions=stem.with_extension("json");
+        let used_provider=generate_voiceover_with_fallback("A local fallback works.", "","",0.25,&audio,&wav,&captions).unwrap();
+        assert!(!used_provider);
+        assert!(hound::WavReader::open(&wav).is_ok());
+        assert!(!crate::captions::load(&captions).unwrap().is_empty());
+        let _=fs::remove_file(audio);let _=fs::remove_file(wav);let _=fs::remove_file(captions);
+        if let Some(value)=previous {std::env::set_var("ELEVENLABS_API_KEY",value);}
+    }
+}

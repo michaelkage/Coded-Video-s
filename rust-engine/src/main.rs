@@ -34,27 +34,10 @@ fn main()->Result<()>{
                 "local"=>{if source_path.extension().and_then(|x|x.to_str())==Some("wav"){fs::copy(&source_path,&wav_path)?;}else{audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
                 "url"=>{let downloaded=std::env::temp_dir().join(format!("coded-video-{}-source.media",s.id));audio_ingest::download_media(&s.audio.url,&downloaded)?;audio_ingest::convert_to_wav(&downloaded,&wav_path)?;}
                 "elevenlabs"=>{
-                    let attempt=(||->Result<()> {
-                        audio_ingest::generate_voiceover(&s.audio.voiceover_text,&s.audio.voice_id,&source_path,&root.join(&s.captions))?;
-                        let voice_for_mix=if s.audio.sfx_prompt.trim().is_empty(){source_path.clone()}else{
-                            let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
-                            let mixed=std::env::temp_dir().join(format!("coded-video-{}-mixed.mp3",s.id));
-                            match audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx) {
-                                Ok(())=>match audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed){Ok(())=>mixed,Err(error)=>{eprintln!("Optional SFX mixing failed ({error:#}); continuing with voice only.");source_path.clone()}}
-                                Err(error)=>{eprintln!("Optional ElevenLabs SFX unavailable ({error:#}); continuing with voice only.");source_path.clone()}
-                            }
-                        };
-                        audio_ingest::convert_to_wav(&voice_for_mix,&wav_path)?;
-                        Ok(())
-                    })();
-                    if let Err(error)=attempt {
-                        eprintln!("ElevenLabs generation failed ({error:#}); switching to local procedural audio.");
-                        audio::generate_procedural_wav(&wav_path,s.duration_seconds,48000)?;
-                        let caption_path=root.join(&s.captions);
-                        if !caption_path.exists() || captions::load(&caption_path).is_err() {
-                            captions::write_fallback(&s.audio.voiceover_text,s.duration_seconds,&caption_path)?;
-                        }
-                    }
+                    audio_ingest::generate_voiceover_with_fallback(
+                        &s.audio.voiceover_text,&s.audio.voice_id,&s.audio.sfx_prompt,s.duration_seconds,
+                        &source_path,&wav_path,&root.join(&s.captions)
+                    )?;
                 }
                 _=>unreachable!()
             }
