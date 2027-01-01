@@ -34,6 +34,9 @@ pub struct Shot {
     pub title: String,
     #[serde(default)] pub purpose: String,
     pub asset: String,
+    #[serde(default = "default_media_type")] pub media_type: String,
+    #[serde(default)] pub source_offset: f32,
+    #[serde(default = "default_playback_rate")] pub playback_rate: f32,
     pub start: f32,
     pub end: f32,
     #[serde(default = "default_transition_style")] pub transition: String,
@@ -44,6 +47,8 @@ pub struct Shot {
 }
 fn default_shot_transition_seconds() -> f32 { 0.28 }
 fn default_shot_motion() -> f32 { 0.55 }
+fn default_media_type() -> String { "image".into() }
+fn default_playback_rate() -> f32 { 1.0 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VisualLayer {
@@ -56,6 +61,7 @@ pub struct VisualLayer {
     #[serde(default = "default_layer_color")] pub color: [u8; 3],
     #[serde(default)] pub text: String,
     #[serde(default)] pub asset: String,
+    #[serde(default = "default_media_type")] pub media_type: String,
     #[serde(default = "default_x")] pub x: f32,
     #[serde(default = "default_y")] pub y: f32,
     #[serde(default = "default_size")] pub layer_width: f32,
@@ -126,6 +132,9 @@ impl Scene {
             if !shot.start.is_finite() || !shot.end.is_finite() || shot.start < 0.0 || shot.end <= shot.start || shot.end > self.duration_seconds { bail!("shot timing is outside the scene: {}", shot.id); }
             if !shot.transition_seconds.is_finite() || !(0.0..=2.0).contains(&shot.transition_seconds) { bail!("shot transition_seconds must be within 0..=2"); }
             if !shot.camera_motion.is_finite() || !(0.0..=1.0).contains(&shot.camera_motion) { bail!("shot camera_motion must be within 0..=1"); }
+            if !["image", "video"].contains(&shot.media_type.as_str()) { bail!("unsupported shot media type: {}", shot.media_type); }
+            if !shot.source_offset.is_finite() || shot.source_offset < 0.0 { bail!("shot source_offset must be non-negative"); }
+            if !shot.playback_rate.is_finite() || !(0.25..=2.0).contains(&shot.playback_rate) { bail!("shot playback_rate must be within 0.25..=2"); }
             if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&shot.transition.as_str()) { bail!("unsupported shot transition: {}", shot.transition); }
         }
         if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }
@@ -141,7 +150,7 @@ impl Scene {
             out.push(VisualLayer {
                 kind: "image".into(), start: shot.start, end: shot.end, opacity: 1.0,
                 fade_in: fade, fade_out: fade, color: [255,255,255], text: String::new(),
-                asset: shot.asset.clone(), x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
+                asset: shot.asset.clone(), media_type: shot.media_type.clone(), x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
                 amplitude: shot.camera_motion, particle_count: 0, beat_reactive: 0.08,
                 transition: shot.transition.clone(), image_effect: "none".into(),
                 effect_strength: 1.0, particle_behavior: "drift".into(),
@@ -152,7 +161,7 @@ impl Scene {
             out.push(VisualLayer {
                 kind: "text".into(), start: 0.08, end: 1.9, opacity: 1.0,
                 fade_in: 0.08, fade_out: 0.18, color: [255,244,224], text: self.story.hook.clone(),
-                asset: String::new(), x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
+                asset: String::new(), media_type: "image".into(), x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
                 amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
                 transition: "glitch".into(), image_effect: "none".into(),
                 effect_strength: 0.8, particle_behavior: "drift".into(),
@@ -165,7 +174,7 @@ impl Scene {
             out.push(VisualLayer {
                 kind: "text".into(), start, end, opacity: 0.98,
                 fade_in: 0.16, fade_out: 0.22, color: [250,244,232],
-                text: shot.overlay_text.clone(), asset: String::new(),
+                text: shot.overlay_text.clone(), asset: String::new(), media_type: "image".into(),
                 x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
                 amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
                 transition: "cinematic".into(), image_effect: "none".into(),
@@ -213,7 +222,7 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.jpg".into(),start:0.0,end:4.0,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:4.0,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
         let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:vec![0.8;30],rms:vec![0.5;30],voice_activity:vec![0.1;30]};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");
