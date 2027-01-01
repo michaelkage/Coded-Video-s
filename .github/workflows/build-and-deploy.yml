@@ -47,12 +47,19 @@ jobs:
           cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
-          frames=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=noprint_wrappers=1:nokey=1 docs/renders/forged-in-code.mp4)
-          test "$frames" = "900" || { echo "Expected 900 video frames, got $frames"; exit 1; }
-          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,codec_name -of csv=p=0 docs/renders/forged-in-code.mp4 | grep -qx '1920,1080,60/1,h264'
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 docs/renders/forged-in-code.mp4 | grep -qx aac
-          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 docs/renders/forged-in-code.mp4)
-          awk -v d="$duration" 'BEGIN { if (d < 14.9 || d > 15.2) exit 1 }'
+          python3 - <<'PY'
+          import json, subprocess
+          media = "docs/renders/forged-in-code.mp4"
+          info = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", media]))
+          video = next(s for s in info["streams"] if s["codec_type"] == "video")
+          audio = next(s for s in info["streams"] if s["codec_type"] == "audio")
+          assert int(video["nb_read_frames"]) == 900, f"expected 900 frames, got {video.get('nb_read_frames')}"
+          assert (video["width"], video["height"], video["r_frame_rate"], video["codec_name"]) == (1920, 1080, "60/1", "h264"), video
+          assert audio["codec_name"] == "aac", audio
+          duration = float(info["format"]["duration"])
+          assert 14.9 <= duration <= 15.2, f"unexpected duration: {duration}"
+          print(f"Verified {video['nb_read_frames']} frames, 1920x1080@60, AAC audio, {duration:.3f}s.")
+          PY
           test -s docs/audio/forged-in-code.wav
           test -s docs/data/forged-in-code-audio.json
       - name: Generate media manifest
@@ -61,6 +68,16 @@ jobs:
           import json, pathlib
           root = pathlib.Path("docs")
           scene = json.loads(pathlib.Path("scenes/forged-in-code/scene.json").read_text())
+          import posixpath, shutil
+          for layer in scene.get("layers", []):
+              if layer.get("kind") == "image" and layer.get("asset"):
+                  source = (pathlib.Path("scenes/forged-in-code") / layer["asset"]).resolve()
+                  source.relative_to(pathlib.Path.cwd().resolve())
+                  relative = source.relative_to(pathlib.Path.cwd().resolve())
+                  target = root / relative
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(source, target)
+                  layer["asset_url"] = relative.as_posix()
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
           data = {"version": 1, "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[])}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
@@ -97,7 +114,7 @@ jobs:
           base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
           data = json.load(open(path))
           scene = data["scenes"][0]
-          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"]] + [r["url"] for r in data["renders"]]
+          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")]
           for item in urls:
               with urllib.request.urlopen(base + item) as response:
                   if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")
