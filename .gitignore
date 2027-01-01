@@ -1,0 +1,7 @@
+/target/
+/out/
+docs/pkg/
+docs/renders/
+assets/audio/*.wav
+assets/audio/*.mp3
+*.tmp
