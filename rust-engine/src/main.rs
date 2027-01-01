@@ -12,12 +12,18 @@ enum Commands{
     Analyze{audio:PathBuf,#[arg(long,default_value_t=60)]fps:u32,#[arg(long)]output:PathBuf},
     Transcribe{audio:PathBuf,#[arg(long)]output:PathBuf},
     Render{scene:PathBuf,#[arg(long)]output:PathBuf},
+    ParityProbe{#[arg(long)]output:PathBuf},
 }
 fn main()->Result<()>{
     match Cli::parse().command{
         Commands::Validate{scene}=>{let s=Scene::load(scene)?;println!("{}: {} frames at {} fps",s.title,s.frame_count(),s.fps);}
         Commands::Analyze{audio:input,fps,output}=>{let e=audio::analyze_wav(&input,fps)?;if let Some(p)=output.parent(){fs::create_dir_all(p)?;}fs::write(&output,serde_json::to_vec_pretty(&e)?)?;println!("wrote {}",output.display());}
         Commands::Transcribe{audio:input,output}=>{audio_ingest::transcribe_whisper(&input,&output)?;println!("wrote {}",output.display());}
+        Commands::ParityProbe{output}=>{
+            let layers=[4.0,0.0,2.0,0.8,0.3,0.3,238.0,116.0,24.0,0.08,0.12,0.84,0.32,0.7,64.0,0.0,12.0,7.0,0.65, 6.0,0.0,2.0,0.65,0.2,0.2,70.0,165.0,190.0,0.05,0.35,0.9,0.3,0.8,32.0,0.0,0.0,0.0,0.8];
+            let pixels=coded_video_engine::render_frame_composited(0.8,96,54,0.62,0.37,0.21,0.72,&layers,"PARITY CHECK",&[],&[]);
+            if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}fs::write(&output,pixels)?;println!("wrote native parity frame {}",output.display());
+        }
         Commands::Render{scene:path,output}=>{
             let s=Scene::load(&path)?;let root=path.parent().unwrap_or(std::path::Path::new("."));
             let source_path=root.join(&s.audio.path);
@@ -52,7 +58,10 @@ fn main()->Result<()>{
             fs::write(&envelope_path,serde_json::to_vec_pretty(&envelope)?)?;
             let caption_path=root.join(&s.captions);let words=if caption_path.exists(){captions::load(&caption_path)?}else{Vec::new()};
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}
+            let render_started=std::time::Instant::now();
             render::render_sequence(&s,&envelope,&words,&output,root).context("rendering MP4")?;
+            let elapsed=render_started.elapsed();
+            println!("render performance: {} frames in {:.2}s ({:.1} fps)",s.frame_count(),elapsed.as_secs_f64(),s.frame_count() as f64/elapsed.as_secs_f64());
             let mux=output.with_extension("mux.mp4");
             let status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&output).arg("-i").arg(&wav_path).args(["-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&mux).status().context("FFmpeg is required to mux rendered video and audio")?;
             anyhow::ensure!(status.success(), "FFmpeg audio mux failed: {status}");
