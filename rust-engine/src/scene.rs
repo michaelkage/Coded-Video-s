@@ -123,6 +123,9 @@ impl Scene {
             if ![layer.x,layer.y,layer.layer_width,layer.layer_height,layer.amplitude,layer.beat_reactive].iter().all(|v| v.is_finite()) || !(0.0..=1.0).contains(&layer.x) || !(0.0..=1.0).contains(&layer.y) || !(0.0..=1.0).contains(&layer.layer_width) || !(0.0..=1.0).contains(&layer.layer_height) || !(0.0..=1.0).contains(&layer.amplitude) || !(0.0..=1.0).contains(&layer.beat_reactive) { bail!("visual layer geometry and response values must be within 0..=1"); }
             if layer.kind == "text" && layer.text.trim().is_empty() { bail!("text layers require text"); }
             if layer.kind == "image" && layer.asset.trim().is_empty() { bail!("image layers require an asset path"); }
+            if !["image", "video"].contains(&layer.media_type.as_str()) { bail!("unsupported image-layer media type: {}", layer.media_type); }
+            if !layer.source_offset.is_finite() || layer.source_offset < 0.0 { bail!("image-layer source_offset must be non-negative"); }
+            if !layer.playback_rate.is_finite() || !(0.25..=2.0).contains(&layer.playback_rate) { bail!("image-layer playback_rate must be within 0.25..=2"); }
             if layer.particle_count > 512 { bail!("particle layers are limited to 512 particles"); }
             if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
             if !["none", "grayscale", "sepia", "invert", "duotone"].contains(&layer.image_effect.as_str()) { bail!("unsupported image effect: {}", layer.image_effect); }
