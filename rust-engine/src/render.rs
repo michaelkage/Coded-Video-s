@@ -31,13 +31,17 @@ fn render_row(row:&mut[u8],y:usize,w:usize,time:f32,bass:f32,mid:f32,treble:f32,
     let radius=w.min(h) as f32*(0.12+bass*0.12);
     let glow_radius=w.min(h) as f32*0.7;
     let shift=(time*30.0).sin()*mid*18.0;
+    let inv_ring_width=1.0/(8.0+bass*24.0);
+    let inv_glow_radius=1.0/glow_radius;
+    let glow_strength=0.12+bass*0.2;
+    let green_treble=treble*5.0;
     let offset=y*w;
     for x in 0..w {
         let p=offset+x;let d=distance[p];
-        let ring=(1.0-((d-radius-shift).abs()/(8.0+bass*24.0))).clamp(0.0,1.0);
-        let g=(1.0-d/glow_radius).clamp(0.0,1.0)*(0.12+bass*0.2);let i=x*4;
+        let ring=(1.0-(d-radius-shift).abs()*inv_ring_width).clamp(0.0,1.0);
+        let g=(1.0-d*inv_glow_radius).clamp(0.0,1.0)*glow_strength;let i=x*4;
         row[i]=(8.0+g*35.0+ring*150.0+grain[p] as f32*0.08) as u8;
-        row[i+1]=(8.0+g*12.0+ring*35.0+treble*5.0) as u8;
+        row[i+1]=(8.0+g*12.0+ring*35.0+green_treble) as u8;
         row[i+2]=(11.0+g*10.0+ring*24.0) as u8;row[i+3]=255;
     }
 }
