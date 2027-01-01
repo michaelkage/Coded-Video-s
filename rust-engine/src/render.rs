@@ -46,7 +46,11 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;
     for frame in 0..scene.frame_count(){let time=frame as f32/scene.fps as f32;let i=frame as usize;
-        let mut pixels=render_frame(time,scene.width,scene.height,*envelope.bass.get(i).unwrap_or(&0.0),*envelope.mid.get(i).unwrap_or(&0.0),*envelope.treble.get(i).unwrap_or(&0.0));
+        let bass=*envelope.bass.get(i).unwrap_or(&0.0);
+        let mid=*envelope.mid.get(i).unwrap_or(&0.0);
+        let treble=*envelope.treble.get(i).unwrap_or(&0.0);
+        let reactive_bass=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
+        let mut pixels=render_frame(time,scene.width,scene.height,reactive_bass,mid,treble);
         draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));stdin.write_all(&pixels)?;
     }
     drop(stdin);let status=child.wait()?;anyhow::ensure!(status.success(),"FFmpeg encoding failed: {status}");Ok(())
