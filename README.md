@@ -4,9 +4,9 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- Scene metadata, four independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
+- Scene metadata, eight independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette), timed fade-in/fade-out transitions, caption drawing, and strict FFmpeg MP4/audio muxing.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis with spectral-flux beat detection and voice-activity levels, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), timed fade-in/fade-out and beat-reactive transitions, caption drawing, and strict FFmpeg MP4/audio muxing.
 - Local WAV and HTTP(S) audio import, plus ElevenLabs timestamped TTS and sound-effect generation.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
@@ -27,12 +27,13 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 ```sh
 cargo test --manifest-path rust-engine/Cargo.toml
 cargo run --manifest-path rust-engine/Cargo.toml -- validate scenes/forged-in-code/scene.json
+cargo run --manifest-path rust-engine/Cargo.toml -- parity-probe --output /tmp/native.rgba
 cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
 ```
 
 The starter scene uses ElevenLabs when `ELEVENLABS_API_KEY` is configured in GitHub repository Actions secrets; otherwise it generates a 48 kHz procedural WAV automatically. The published render is checked for exactly 900 frames, a roughly 15-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
 
-Analyze a WAV into 60 Hz frequency envelopes:
+Analyze a WAV into 60 Hz frequency envelopes, including bass/mid/treble, spectral-flux beat pulses and voice activity:
 
 ```sh
 cargo run --manifest-path rust-engine/Cargo.toml -- analyze assets/audio/input.wav --fps 60 --output scenes/forged-in-code/audio_data.json
@@ -59,7 +60,7 @@ blood check blood-engine/
 blood build blood_engine.main --target wasm32-unknown-unknown --cdylib -o blood_engine.wasm
 ```
 
-Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory, multi-layer compositing, transitions, and rendering. The same Rust pixel renderer and layer-compositing kernel are compiled for native and WASM targets; the browser's live preview calls the composited WASM export with the scene's exact layer timings and transition values. wasm-pack's optional binary optimizer is disabled because its bundled optimizer does not support the WASM instructions emitted by the current Rust toolchain.
+Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory, multi-layer compositing, transitions, and rendering. The same Rust pixel renderer and layer-compositing kernel are compiled for native and WASM targets; the browser live preview calls the composited WASM export with exact layer timings, text, decoded image pixels and transition values. Native rendering caches static spatial maps, reuses frame buffers, and composites rows in parallel with Rayon. CI runs a pixel-level native/WASM parity probe and allows at most a two-value channel delta for cross-target floating-point math. wasm-pack's optional binary optimizer is disabled because its bundled optimizer does not support the WASM instructions emitted by the current Rust toolchain.
 
 ## Browser preview
 
@@ -71,8 +72,8 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - Whisper is an optional external whisper.cpp CLI binary, not bundled into the repository.
 - ElevenLabs API access is optional and incurs provider usage charges; credentials are never stored in the repository.
 - Caption generation from Whisper is segment-level; ElevenLabs TTS uses character alignment grouped into words.
-- The browser currently has one authored starter scene; the manifest can list additional scenes and rendered MP4s.
-- CI is the authoritative build environment; local Rust/Blood compilation was not available in the editing runtime.
+- The browser currently has one authored starter scene; the manifest can list additional scenes and rendered MP4s. Image layers accept local PNG/JPEG assets; text, waveform and particle layers are drawn by the shared Rust/WASM compositor. Beat detection produces a transient pulse envelope, and beat-reactive layers use it to drive automatic intensity changes and transitions.
+- CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 900-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
 
 ## Layout
 
