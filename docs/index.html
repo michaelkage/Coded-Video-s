@@ -6,12 +6,17 @@
 <section class="layer-monitor"><span>SCENE LAYERS</span><strong id="layerList">LOADING</strong><span id="audioMetrics">BASS 0 · BEAT 0 · VOICE 0</span></section>
 <section class="editor">
  <div class="editor-head"><h2>SCENE TIMELINE</h2><label><input id="autoDirector" type="checkbox" checked> AUDIO DIRECTOR</label></div>
- <div id="timeline" class="timeline" aria-label="Scene layer timeline"></div>
+ <div class="story-intro">
+  <div><small>STORY / LOGLINE</small><p id="storyLogline">Loading story…</p></div>
+  <div><small>OPENING HOOK</small><strong id="storyHook">Loading hook…</strong></div>
+ </div>
+ <div id="storyBeats" class="storyboard" aria-label="Story shot sequence"></div>
+ <div id="timeline" class="timeline" aria-label="Scene and layer timeline"></div>
  <div class="editor-controls">
   <label>OPACITY <input id="layerOpacity" type="range" min="0" max="1" step=".01" value="1"></label>
   <label>START <input id="layerStart" type="number" min="0" step=".1" value="0"></label>
-  <label>END <input id="layerEnd" type="number" min=".1" step=".1" value="15"></label>
-  <label>TRANSITION <select id="layerTransition"><option value="0">FADE</option><option value="1">SMOOTH</option><option value="2">EASE OUT</option><option value="3">EASE IN/OUT</option><option value="4">CINEMATIC</option><option value="5">WIPE LEFT</option><option value="6">WIPE RIGHT</option><option value="7">FLASH</option></select></label>
+  <label>END <input id="layerEnd" type="number" min=".1" step=".1" value="24"></label>
+  <label>TRANSITION <select id="layerTransition"><option value="0">FADE</option><option value="1">SMOOTH</option><option value="2">EASE OUT</option><option value="3">EASE IN/OUT</option><option value="4">CINEMATIC</option><option value="5">WIPE LEFT</option><option value="6">WIPE RIGHT</option><option value="7">FLASH</option><option value="8">HARD CUT</option><option value="9">WHIP</option><option value="10">GLITCH</option><option value="11">DIP TO BLACK</option></select></label>
  </div>
  <div class="editor-controls">
   <label>MOTION BLUR <input id="motionBlur" type="range" min="0" max=".45" step=".01" value=".12"></label>
