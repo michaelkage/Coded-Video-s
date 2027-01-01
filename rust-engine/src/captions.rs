@@ -33,3 +33,17 @@ pub fn write_fallback(text:&str,duration:f32,path:&Path)->Result<()> {
     fs::write(path,serde_json::to_vec_pretty(&out)?)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod fallback_tests {
+    use super::*;
+    #[test]
+    fn fallback_captions_are_valid_and_time_bounded() {
+        let path=std::env::temp_dir().join(format!("coded-video-fallback-{}.json",std::process::id()));
+        write_fallback("A local fallback keeps rendering alive.",3.0,&path).unwrap();
+        let words=load(&path).unwrap();
+        assert_eq!(words.len(),7);
+        assert!(words.iter().all(|c|c.start>=0.0&&c.end<=3.0&&c.end>c.start));
+        let _=fs::remove_file(path);
+    }
+}
