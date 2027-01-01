@@ -134,8 +134,8 @@ pub fn generate_voiceover_with_fallback(text:&str,voice_id:&str,sfx_prompt:&str,
     let attempt=(||->Result<()> {
         generate_voiceover(text,voice_id,audio_path,captions_path)?;
         let voice_for_mix=if sfx_prompt.trim().is_empty(){audio_path.to_path_buf()}else{
-            let sfx=wav_path.with_extension("sfx.mp3");
-            let mixed=wav_path.with_extension("mixed.mp3");
+            let sfx=audio_path.with_extension("sfx.mp3");
+            let mixed=audio_path.with_extension("mixed.mp3");
             match generate_sound_effect(sfx_prompt,duration.min(30.0).max(0.5),&sfx) {
                 Ok(())=>match mix_audio_layers(audio_path,&sfx,&mixed) {
                     Ok(())=>mixed,
