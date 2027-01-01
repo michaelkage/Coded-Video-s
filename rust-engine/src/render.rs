@@ -267,7 +267,7 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let composite_time=std::time::Duration::from_nanos(composite_ns.load(Ordering::Relaxed));
     let caption_time=std::time::Duration::from_nanos(caption_ns.load(Ordering::Relaxed));
     let frames=scene.frame_count() as f64;
-    let total=base_time+composite_time+caption_time+pipe_time;
+    let total=pipe_time;
     eprintln!("render profile: base={:.2}s composite={:.2}s captions={:.2}s ffmpeg_pipe={:.2}s total={:.2}s",
         base_time.as_secs_f64(),composite_time.as_secs_f64(),caption_time.as_secs_f64(),pipe_time.as_secs_f64(),total.as_secs_f64());
     eprintln!("render profile per frame: base={:.2}ms composite={:.2}ms pipe={:.2}ms; measured throughput={:.1} fps",

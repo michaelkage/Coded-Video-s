@@ -13,7 +13,9 @@ pub struct Scene {
     pub audio: AudioConfig,
     #[serde(default)] pub captions: String,
     #[serde(default)] pub audio_data: String,
-    #[serde(default)] pub layers: Vec<VisualLayer>,\n    #[serde(default = "default_true")] pub auto_director: bool,\n    #[serde(default)] pub motion_blur: f32,
+    #[serde(default)] pub layers: Vec<VisualLayer>,
+    #[serde(default = "default_true")] pub auto_director: bool,
+    #[serde(default)] pub motion_blur: f32,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VisualLayer {
@@ -38,7 +40,8 @@ pub struct VisualLayer {
     #[serde(default = "default_effect_strength")] pub effect_strength: f32,
     #[serde(default = "default_particle_behavior")] pub particle_behavior: String,
 }
-fn default_true() -> bool { true }\nfn default_layer_start() -> f32 { 0.0 }
+fn default_true() -> bool { true }
+fn default_layer_start() -> f32 { 0.0 }
 fn default_layer_end() -> f32 { 3600.0 }
 fn default_layer_opacity() -> f32 { 1.0 }
 fn default_transition() -> f32 { 0.5 }
@@ -90,7 +93,8 @@ impl Scene {
             if !layer.effect_strength.is_finite() || !(0.0..=1.0).contains(&layer.effect_strength) { bail!("image effect strength must be within 0..=1"); }
             if !["drift", "orbit", "burst", "spiral"].contains(&layer.particle_behavior.as_str()) { bail!("unsupported particle behavior: {}", layer.particle_behavior); }
         }
-        if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }\n        if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
+        if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }
+        if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
         if self.audio.source == "url" && !self.audio.url.starts_with("https://") && !self.audio.url.starts_with("http://") { bail!("URL audio source requires an HTTP(S) URL"); }
         if self.audio.source == "elevenlabs" && self.audio.voiceover_text.trim().is_empty() { bail!("ElevenLabs audio source requires voiceover_text"); }
         Ok(())

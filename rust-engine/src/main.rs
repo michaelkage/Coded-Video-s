@@ -63,7 +63,7 @@ fn main()->Result<()>{
             anyhow::ensure!(pad_status.success(), "audio duration normalization failed: {pad_status}");
             fs::rename(&padded_path,&wav_path)?;
             let envelope_path=root.join(&s.audio_data);
-            let envelope=audio::analyze_wav(&wav_path,s.fps)?;
+            let envelope=audio::analyze_wav(&wav_path,s.fps)?;\n            if s.auto_director { scene::apply_audio_direction(&mut s,&envelope); }
             fs::write(&envelope_path,serde_json::to_vec_pretty(&envelope)?)?;
             let caption_path=root.join(&s.captions);let words=if caption_path.exists(){captions::load(&caption_path)?}else{Vec::new()};
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}
