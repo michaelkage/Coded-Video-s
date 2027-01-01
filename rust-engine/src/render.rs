@@ -11,6 +11,7 @@ pub struct SpatialCache {
     grain: Vec<u8>,
 }
 impl SpatialCache {
+    pub fn matches(&self,width:u32,height:u32)->bool{self.width==width.clamp(1,3840) as usize&&self.height==height.clamp(1,2160) as usize}
     pub fn new(width: u32, height: u32) -> Self {
         let w=width.clamp(1,3840) as usize; let h=height.clamp(1,2160) as usize;
         let mut distance=Vec::with_capacity(w*h);let mut glow=Vec::with_capacity(w*h);let mut grain=Vec::with_capacity(w*h);
@@ -49,6 +50,16 @@ pub fn render_frame_into(pixels:&mut Vec<u8>,cache:&SpatialCache,time:f32,bass:f
 }
 pub fn render_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,treble:f32)->Vec<u8>{
     let cache=SpatialCache::new(width,height);let mut pixels=Vec::new();render_frame_into(&mut pixels,&cache,time,bass,mid,treble);pixels
+}
+#[cfg(target_arch = "wasm32")]
+thread_local!{static FRAME_CACHE:std::cell::RefCell<Option<SpatialCache>>=const{std::cell::RefCell::new(None)};}
+pub fn render_composited_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,treble:f32,beat:f32,layers:&[f32],text:&str,images:&[u8],image_meta:&[u32])->Vec<u8>{
+    let mut pixels=Vec::new();
+    #[cfg(target_arch = "wasm32")]
+    FRAME_CACHE.with(|slot|{let mut slot=slot.borrow_mut();if !slot.as_ref().map(|c|c.matches(width,height)).unwrap_or(false){*slot=Some(SpatialCache::new(width,height));}let cache=slot.as_ref().unwrap();render_frame_into(&mut pixels,cache,time,bass,mid,treble);});
+    #[cfg(not(target_arch = "wasm32"))]
+    {let cache=SpatialCache::new(width,height);render_frame_into(&mut pixels,&cache,time,bass,mid,treble);}
+    composite_layer_data(&mut pixels,width,height,time,bass,mid,treble,beat,layers,text,images,image_meta);pixels
 }
 
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
