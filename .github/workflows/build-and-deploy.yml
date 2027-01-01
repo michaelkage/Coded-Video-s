@@ -48,6 +48,7 @@ jobs:
             assets/audio/forged-in-code.sfx.mp3
             assets/audio/forged-in-code.sfx.cache
             assets/audio/forged-in-code.mixed.mp3
+            scenes/forged-in-code/captions.json
           key: elevenlabs-forged-in-code-${{ hashFiles('scenes/forged-in-code/scene.json') }}
       - name: Render starter scene
         env:
