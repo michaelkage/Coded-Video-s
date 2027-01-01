@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 use crate::captions::{active, Caption};
 
 pub fn render_frame(time: f32, width: u32, height: u32, bass: f32, mid: f32, treble: f32) -> Vec<u8> {
@@ -17,6 +18,7 @@ pub fn render_frame(time: f32, width: u32, height: u32, bass: f32, mid: f32, tre
     pixels
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn draw_caption(pixels: &mut [u8], width: u32, height: u32, caption: Option<&Caption>) {
     let Some(c)=caption else{return}; let scale=(width/240).clamp(2,8) as usize;
     let glyphs=c.text.to_uppercase().chars().take(48).map(glyph).collect::<Vec<_>>();
@@ -26,6 +28,7 @@ pub fn draw_caption(pixels: &mut [u8], width: u32, height: u32, caption: Option<
         for yy in 0..scale{for xx in 0..scale{let x=sx+gi*6*scale+gx*scale+xx;let y=sy+gy*scale+yy;if x<width as usize&&y<height as usize{let i=(y*width as usize+x)*4;pixels[i]=238;pixels[i+1]=116;pixels[i+2]=24;pixels[i+3]=255;}}}
     }}}}
 }
+#[cfg(not(target_arch = "wasm32"))]
 fn glyph(c:char)->[u8;7]{match c{
 'A'=>[14,17,17,31,17,17,17],'B'=>[30,17,17,30,17,17,30],'C'=>[14,17,16,16,16,17,14],'D'=>[30,17,17,17,17,17,30],
 'E'=>[31,16,16,30,16,16,31],'F'=>[31,16,16,30,16,16,16],'G'=>[14,17,16,23,17,17,15],'H'=>[17,17,17,31,17,17,17],
