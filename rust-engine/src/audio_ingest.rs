@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 use crate::captions::Caption;
 
-fn api_key() -> Result<String> { std::env::var("ELEVENLABS_API_KEY").context("ELEVENLABS_API_KEY is not configured") }
+fn api_key() -> Result<String> { let key = std::env::var("ELEVENLABS_API_KEY").context("ELEVENLABS_API_KEY is not configured")?; anyhow::ensure!(!key.trim().is_empty(), "ELEVENLABS_API_KEY is empty"); Ok(key) }
 
 pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, captions_path: &Path) -> Result<()> {
     anyhow::ensure!(!text.trim().is_empty(), "voiceover text is empty");
