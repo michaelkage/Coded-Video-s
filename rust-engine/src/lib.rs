@@ -1,4 +1,6 @@
 pub mod audio;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod audio_ingest;
 pub mod captions;
 pub mod render;
 pub mod scene;
