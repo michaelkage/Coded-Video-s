@@ -174,11 +174,11 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let fi=if layer[4]>0.0{transition_progress(elapsed/layer[4],style)}else{1.0};
         let fo=if layer[5]>0.0{transition_progress(remaining/layer[5],style)}else{1.0};
         let beat_reactive=layer[18].clamp(0.0,1.0);let beat_gain=1.0-beat_reactive+beat_reactive*(0.25+beat.clamp(0.0,1.0)*0.75);
-        let alpha=layer[3].clamp(0.0,1.0)*(if style==5||style==6 {fo}else{fi.min(fo)})*beat_gain;if alpha<=0.001{continue;}
+        let fade_alpha=layer[3].clamp(0.0,1.0)*fi.min(fo)*beat_gain;let alpha=layer[3].clamp(0.0,1.0)*(if style==5||style==6 {fo}else{fi.min(fo)})*beat_gain;if alpha<=0.001{continue;}
         let color=[layer[6].clamp(0.0,255.0),layer[7].clamp(0.0,255.0),layer[8].clamp(0.0,255.0)];
-        if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
-        if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
-        if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,6.0) as u8);continue;}
+        if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,fade_alpha);continue;}
+        if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,fade_alpha);continue;}
+        if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,fade_alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,6.0) as u8);continue;}
         let mut x_start=((layer[9].clamp(0.0,1.0)*w as f32).ceil() as usize).min(w);
         let mut x_end=(((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).floor() as usize+1).min(w);
         let reveal=((x_end.saturating_sub(x_start) as f32)*fi).ceil() as usize;
