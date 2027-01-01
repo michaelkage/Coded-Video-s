@@ -1,6 +1,8 @@
 #[cfg(not(target_arch = "wasm32"))]
 use crate::captions::{active, Caption};
 #[cfg(not(target_arch = "wasm32"))]
+use anyhow::Context;
+#[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
 
 pub struct SpatialCache {
