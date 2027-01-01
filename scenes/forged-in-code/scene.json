@@ -192,13 +192,16 @@
       "id": "pressure",
       "title": "PRESSURE",
       "purpose": "A sharp energy spike: sparks, impact and a fast visual change.",
-      "asset": "assets/shower-of-sparks.jpg",
+      "asset": "assets/welding.webm",
       "start": 7,
       "end": 10.5,
       "transition": "auto",
       "transition_seconds": 0.14,
       "camera_motion": 0.95,
-      "overlay_text": "PRESSURE BECOMES ENERGY."
+      "overlay_text": "PRESSURE BECOMES ENERGY.",
+      "media_type": "video",
+      "source_offset": 0,
+      "playback_rate": 1
     },
     {
       "id": "the-forge",
