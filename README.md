@@ -87,7 +87,7 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 
 ## Audio reliability and free-tier fallback
 
-ElevenLabs is an optional best-effort provider. The render never depends on its free-tier quota or availability. CI also tests the no-key path and checks that a valid WAV and fallback captions are produced: missing credentials, exhausted quota, rate limits, provider errors, malformed responses, or audio conversion failures automatically switch the scene to locally generated 48 kHz procedural audio. If optional sound-effect generation fails after voice generation succeeds, the voiceover is retained and rendering continues without the SFX. When remote word alignment is unavailable, fallback captions are generated with approximate timings from the narration text. No paid ElevenLabs capability is assumed.
+ElevenLabs is an optional best-effort provider. The render never depends on its free-tier quota or availability. CI also tests the no-key path and checks that a valid WAV and fallback captions are produced: missing credentials, exhausted quota, rate limits, provider errors, malformed responses, or audio conversion failures automatically switch the scene to locally generated 48 kHz procedural audio. If optional sound-effect generation fails after voice generation succeeds, the voiceover is retained and rendering continues without the SFX. When remote word alignment is unavailable, fallback captions are generated with approximate timings from the narration text. No paid ElevenLabs capability is assumed. Successful voice and SFX outputs are cached by scene configuration in GitHub Actions, so normal repeat deployments reuse the generated media instead of spending the free quota again.
 
 ## Creative engine and browser editing
 

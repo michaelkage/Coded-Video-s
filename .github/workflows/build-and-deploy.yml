@@ -39,6 +39,16 @@ jobs:
         run: |
           cargo install wasm-pack --locked
           wasm-pack build rust-engine --target web --out-dir ../docs/pkg --out-name coded_video --release
+      - name: Restore optional ElevenLabs media cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            assets/audio/forged-in-code.wav
+            assets/audio/forged-in-code.cache
+            assets/audio/forged-in-code.sfx.mp3
+            assets/audio/forged-in-code.sfx.cache
+            assets/audio/forged-in-code.mixed.mp3
+          key: elevenlabs-forged-in-code-${{ hashFiles('scenes/forged-in-code/scene.json') }}
       - name: Render starter scene
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
