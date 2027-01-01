@@ -63,6 +63,22 @@ mod tests {
     }
 
     #[test]
+    fn image_layers_blend_decoded_rgba_pixels() {
+        let layer=[5.0,0.0,1.0,1.0,0.0,0.0,255.0,255.0,255.0,0.0,0.0,1.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0];
+        let mut frame=vec![0u8;4];frame[3]=255;
+        render::composite_layer_data(&mut frame,1,1,0.5,0.0,0.0,0.0,0.0,&layer,"",&[255,32,16,255],&[0,1,1]);
+        assert_eq!(&frame[..3],&[255,32,16]);
+    }
+
+    #[test]
+    fn text_and_particle_layers_change_the_frame() {
+        let text=[4.0,0.0,1.0,1.0,0.0,0.0,255.0,255.0,255.0,0.0,0.0,1.0,0.5,0.0,0.0,0.0,4.0,0.0,0.0];
+        let mut frame=vec![0u8;64*32*4];for p in frame.chunks_exact_mut(4){p[3]=255;}
+        let before=frame.clone();render::composite_layer_data(&mut frame,64,32,0.5,0.4,0.2,0.1,0.0,&text,"TEST",&[],&[]);
+        assert_ne!(frame,before);
+    }
+
+    #[test]
     fn pulse_gain_is_bounded_for_normalized_bands() {
         let gain = pulse_gain(0.0, 1.0, 1.0, 1.0);
         assert!(gain >= 1.0 && gain <= 2.1);
