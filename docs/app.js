@@ -1,5 +1,5 @@
 const $=s=>document.querySelector(s),canvas=$("#screen"),ctx=canvas.getContext("2d"),audio=$("#audio"),video=$("#mp4"),seek=$("#seek"),play=$("#play"),picker=$("#scene");
-let playing=false,started=0,offset=0,cc=true,recorder=null,chunks=[],rustRender=null,bloodPulse=null,analyser=null,audioContext=null,audioSource=null,activeMedia="live",duration=15,sceneEnvelope=null,sceneCaptions=[],sceneLayers=[],sceneText="",sceneImages=new Uint8Array(),sceneImageMeta=new Uint32Array(),customAudio=false,lastBass=0,lastBeatAt=-1;
+let playing=false,started=0,offset=0,cc=true,recorder=null,chunks=[],rustRender=null,bloodPulse=null,analyser=null,audioContext=null,audioSource=null,activeMedia="live",duration=15,sceneEnvelope=null,sceneCaptions=[],sceneLayers=[],sceneLayerBuffer=new Float32Array(),sceneText="",sceneImages=new Uint8Array(),sceneImageMeta=new Uint32Array(),customAudio=false,lastBass=0,lastBeatAt=-1;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 function bands(t){
  if(customAudio&&analyser){const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);const avg=(a,b)=>data.slice(a,b).reduce((s,v)=>s+v,0)/Math.max(1,b-a)/255;const bass=avg(1,12),mid=avg(12,96),treble=avg(96,Math.min(data.length,256));const rise=bass-lastBass;const beat=(rise>.09&&t-lastBeatAt>.28)?(lastBeatAt=t,1):0;lastBass=bass;return{bass,mid,treble,beat,rms:avg(1,Math.min(data.length,180))}}
@@ -8,7 +8,7 @@ function bands(t){
 }
 function draw(t){
  const b=bands(t),gain=bloodPulse?bloodPulse(t,b.bass,b.mid,b.treble):1+b.bass*.75+b.mid*.25+b.treble*.10;b.bass=clamp(b.bass*gain);
- if(rustRender){const bytes=rustRender(t,canvas.width,canvas.height,b.bass,b.mid,b.treble,b.beat,new Float32Array(sceneLayers.flat()),sceneText,sceneImages,sceneImageMeta),frame=ctx.createImageData(canvas.width,canvas.height);frame.data.set(bytes);ctx.putImageData(frame,0,0)}
+ if(rustRender){const bytes=rustRender(t,canvas.width,canvas.height,b.bass,b.mid,b.treble,b.beat,sceneLayerBuffer,sceneText,sceneImages,sceneImageMeta),frame=ctx.createImageData(canvas.width,canvas.height);frame.data.set(bytes);ctx.putImageData(frame,0,0)}
  else{const w=canvas.width,h=canvas.height,cx=w/2,cy=h*.52,r=Math.min(w,h)*(.12+b.bass*.12),g=ctx.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const d=Math.hypot(x-cx,y-cy),ring=clamp(1-Math.abs(d-r-Math.sin(t*5)*b.mid*9)/(5+b.bass*13)),glow=clamp(1-d/(Math.min(w,h)*.7))*(.12+b.bass*.2),i=(y*w+x)*4;g.data[i]=8+glow*35+ring*150;g.data[i+1]=8+glow*12+ring*35;g.data[i+2]=11+glow*10+ring*24;g.data[i+3]=255}ctx.putImageData(g,0,0)}
  ctx.fillStyle="#d97706";ctx.textAlign="center";ctx.font="bold 25px ui-monospace";if(cc){const caption=sceneCaptions.find(c=>t>=c.start&&t<c.end);if(caption)ctx.fillText(caption.text,canvas.width/2,canvas.height*.79)}
  $("#audioMetrics").textContent="BASS "+Math.round(b.bass*100)+" · BEAT "+Math.round(b.beat*100)+" · VOICE "+Math.round(b.rms*100);
@@ -40,9 +40,9 @@ async function wire(){
    sceneText="";const encodedLayers=[];sceneImageMeta=new Uint32Array((starter.layers||[]).length*3);let imageParts=[],imageOffset=0;
    for(let i=0;i<(starter.layers||[]).length;i++){const l=starter.layers[i];const kind={orb:0,bars:1,grid:2,vignette:3,text:4,image:5,waveform:6,particles:7}[l.kind]??255;const textOffset=new TextEncoder().encode(sceneText).length;if(l.kind==="text")sceneText+=l.text||"";const textLength=new TextEncoder().encode(l.text||"").length;
     encodedLayers.push([kind,l.start,l.end,l.opacity,l.fade_in,l.fade_out,...l.color,l.x??.1,l.y??.1,l.layer_width??.8,l.layer_height??.8,l.amplitude??.5,l.particle_count??96,textOffset,textLength,i,l.beat_reactive??0]);
-    if(l.kind==="image"&&l.asset){const im=await loadImageBytes(l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}
+    if(l.kind==="image"&&l.asset){try{const im=await loadImageBytes(l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}catch(error){console.warn("Image layer could not be loaded:",l.asset,error)}}
    }
-   sceneLayers=encodedLayers;sceneImages=new Uint8Array(imageOffset);let cursor=0;for(const part of imageParts){sceneImages.set(part,cursor);cursor+=part.length}
+   sceneLayers=encodedLayers;sceneLayerBuffer=new Float32Array(encodedLayers.flat());sceneImages=new Uint8Array(imageOffset);let cursor=0;for(const part of imageParts){sceneImages.set(part,cursor);cursor+=part.length}
    $("#layerList").textContent=(starter.layers||[]).map(l=>layerNames[l.kind]||l.kind.toUpperCase()).join(" / ")||"NO LAYERS";
    if(starter.captions)sceneCaptions=await fetch(starter.captions).then(r=>r.json());if(starter.audio_url){audio.src=starter.audio_url;audio.volume=+$("#volume").value}
   }
