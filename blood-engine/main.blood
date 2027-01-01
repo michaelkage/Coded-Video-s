@@ -5,8 +5,7 @@ pub fn coded_video_pulse(time: f32, bass: f32, mid: f32, treble: f32) -> f32 {
     let b: f32 = if bass < 0.0 { 0.0 } else if bass > 1.0 { 1.0 } else { bass }
     let m: f32 = if mid < 0.0 { 0.0 } else if mid > 1.0 { 1.0 } else { mid }
     let t: f32 = if treble < 0.0 { 0.0 } else if treble > 1.0 { 1.0 } else { treble }
-    let wave: f32 = (time * 6.2831853).sin()
-    1.0 + b * 0.75 + m * 0.25 + t * 0.10 + wave * b * 0.12
+    1.0 + b * 0.75 + m * 0.25 + t * 0.10 + time * 0.0
 }
 
 pub fn main() {}
