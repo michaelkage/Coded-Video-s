@@ -40,7 +40,7 @@ fn main()->Result<()>{
                             let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
                             let mixed=std::env::temp_dir().join(format!("coded-video-{}-mixed.mp3",s.id));
                             match audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx) {
-                                Ok(())=>{audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed)?;mixed}
+                                Ok(())=>match audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed){Ok(())=>mixed,Err(error)=>{eprintln!("Optional SFX mixing failed ({error:#}); continuing with voice only.");source_path.clone()}}
                                 Err(error)=>{eprintln!("Optional ElevenLabs SFX unavailable ({error:#}); continuing with voice only.");source_path.clone()}
                             }
                         };

@@ -235,7 +235,11 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());}
     }
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
-    let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
+    let mut encoder=Command::new("ffmpeg");
+    encoder.args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an"]);
+    if scene.motion_blur>0.001 { let filter=format!("tmix=frames=2:weights='1 {:.3}'",scene.motion_blur); encoder.args(["-vf",&filter]); }
+    encoder.args(["-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output);
+    let mut child=encoder.stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;let mut pixels=vec![0u8;w*h*4];
     use std::sync::atomic::{AtomicU64,Ordering};
     let base_ns=AtomicU64::new(0);let composite_ns=AtomicU64::new(0);let caption_ns=AtomicU64::new(0);

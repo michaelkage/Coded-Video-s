@@ -9,6 +9,7 @@ function bands(t){
 function draw(t){
  const b=bands(t),gain=bloodPulse?bloodPulse(t,b.bass,b.mid,b.treble):1+b.bass*.75+b.mid*.25+b.treble*.10;b.bass=clamp(b.bass*gain);
  if(rustRender){
+  if(autoDirectorEnabled){for(let i=0;i<sceneLayers.length;i++){const layer=sceneLayers[i],slot=i*19+18;if(layer[18]===0&&(layer[0]===0||layer[0]===1||layer[0]===7||layer[0]===8))sceneLayerBuffer[slot]=clamp(.18+b.beat*.36+b.voice*.16);else sceneLayerBuffer[slot]=layer[18]}}
   const frameNo=Math.floor(t*60),cacheKey=frameNo+":"+editorRevision+":"+canvas.width+"x"+canvas.height;
   let bytes=frameCache.get(cacheKey);
   if(!bytes){bytes=rustRender(t,canvas.width,canvas.height,b.bass,b.mid,b.treble,Math.max(b.beat,b.voice*.7),sceneLayerBuffer,sceneText,sceneImages,sceneImageMeta);frameCache.set(cacheKey,new Uint8ClampedArray(bytes));if(frameCache.size>48)frameCache.delete(frameCache.keys().next().value)}
