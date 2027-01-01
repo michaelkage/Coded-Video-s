@@ -104,3 +104,11 @@ fn parse_srt_time(value: &str) -> Result<f32> {
     let h: f32 = p[0].parse()?; let m: f32 = p[1].parse()?; let s: f32 = p[2].parse()?;
     Ok(h * 3600.0 + m * 60.0 + s)
 }
+
+pub fn mix_audio_layers(voice: &Path, sfx: &Path, output: &Path) -> Result<()> {
+    let status = Command::new("ffmpeg").args(["-y","-i"]).arg(voice).arg("-i").arg(sfx)
+        .args(["-filter_complex","[0:a]volume=1.0[a0];[1:a]volume=0.28[a1];[a0][a1]amix=inputs=2:duration=first:dropout_transition=1","-c:a","libmp3lame","-q:a","2"])
+        .arg(output).status().context("FFmpeg is required to mix voiceover and sound effects")?;
+    anyhow::ensure!(status.success(), "FFmpeg audio mixing failed: {status}");
+    Ok(())
+}
