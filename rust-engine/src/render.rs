@@ -46,7 +46,11 @@ pub fn render_frame_into(pixels:&mut Vec<u8>,cache:&SpatialCache,time:f32,bass:f
     let w=cache.width;let h=cache.height;pixels.resize(w*h*4,0);
     let b=bass.clamp(0.0,1.0);let m=mid.clamp(0.0,1.0);let t=treble.clamp(0.0,1.0);
     #[cfg(not(target_arch = "wasm32"))]
-    pixels.par_chunks_mut(w*4).enumerate().for_each(|(y,row)|render_row(row,y,w,time,b,m,t,&cache.distance,&cache.grain));
+    pixels.par_chunks_mut(w*4*8).enumerate().for_each(|(chunk_index,chunk)|{
+        for (row_index,row) in chunk.chunks_mut(w*4).enumerate(){
+            render_row(row,chunk_index*8+row_index,w,time,b,m,t,&cache.distance,&cache.grain);
+        }
+    });
     #[cfg(target_arch = "wasm32")]
     for (y,row) in pixels.chunks_mut(w*4).enumerate(){render_row(row,y,w,time,b,m,t,&cache.distance,&cache.grain);}
     let _=h;
@@ -70,8 +74,10 @@ fn transition_progress(value:f32,style:u8)->f32 {
     match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, _=>p }
 }
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
-    let a=alpha.clamp(0.0,1.0);
-    for c in 0..3{let v=pixels[index+c] as f32;pixels[index+c]=(v*(1.0-a)+color[c]*a).clamp(0.0,255.0) as u8;}
+    let a=alpha;let inverse=1.0-a;
+    pixels[index]=(pixels[index] as f32*inverse+color[0]*a) as u8;
+    pixels[index+1]=(pixels[index+1] as f32*inverse+color[1]*a) as u8;
+    pixels[index+2]=(pixels[index+2] as f32*inverse+color[2]*a) as u8;
 }
 fn glyph(c:char)->[u8;7]{match c.to_ascii_uppercase(){
 'A'=>[14,17,17,31,17,17,17],'B'=>[30,17,17,30,17,17,30],'C'=>[14,17,16,16,16,17,14],'D'=>[30,17,17,17,17,17,30],
@@ -190,7 +196,11 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let area=(x_end-x_start).saturating_mul(y_end-y_start);
         #[cfg(not(target_arch = "wasm32"))]
         if area>=196_608 {
-            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[11],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform));
+            pixels[from..to].par_chunks_mut(w*4*8).enumerate().for_each(|(chunk_index,chunk)|{
+                for (row_index,row) in chunk.chunks_mut(w*4).enumerate(){
+                    composite_row(row,y_start+chunk_index*8+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[11],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);
+                }
+            });
         } else {
             for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[11],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
         }
