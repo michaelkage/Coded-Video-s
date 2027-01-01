@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d0d0f"><title>Coded-Video-s / Scene Player</title><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="brand" href="./">CODED<span>—</span>VIDEO-S</a><span id="buildState">SOURCE PREVIEW</span><a id="repoLink" href="https://github.com/michaelkage/Coded-Video-s">GITHUB ↗</a></header>
+<main><section class="stage"><canvas id="screen" width="960" height="540" aria-label="Audio reactive scene preview"></canvas><div class="overlay"><span id="sceneName">FORGED IN CODE</span><span id="clock">00:00.00 / 00:15.00</span></div></section>
+<section class="transport"><button id="play">PLAY</button><button id="back">−5S</button><button id="forward">+5S</button><input id="seek" type="range" min="0" max="15" step=".01" value="0"><button id="cc">CC ON</button><label>VOL <input id="volume" type="range" min="0" max="1" step=".01" value=".8"></label></section>
+<section class="grid"><article><h2>SCENE</h2><select id="scene"><option value="forged-in-code">Rust & Blood: Forged in Code</option></select><p>1920 × 1080 · 60 FPS · 15 seconds</p><label class="upload">DROP AUDIO / CHOOSE FILE<input id="audioFile" type="file" accept="audio/*"></label><audio id="audio" preload="metadata"></audio></article>
+<article><h2>RENDERED MEDIA</h2><div id="renders">No MP4 artifacts published yet.</div><button id="record">RECORD WEBM</button><a id="download" hidden>DOWNLOAD WEBM</a></article></section>
+<section class="wire"><span>REPOSITORY STATUS</span><strong id="repoStatus">Checking GitHub…</strong><span id="releaseStatus">Latest release: none detected</span></section></main>
+<footer>DETERMINISTIC SCENE DATA · BLOOD PROCEDURAL KERNEL · RUST FRAME PIPELINE</footer><script src="app.js"></script></body></html>
