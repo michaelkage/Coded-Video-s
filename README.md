@@ -6,7 +6,7 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 - Scene metadata, eight independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), selectable fade easing, image color effects, drift/orbit/burst/spiral particles, beat- and voice-reactive scene changes, caption drawing, and strict FFmpeg MP4/audio muxing.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), selectable fade easing, image color effects, drift/orbit/burst/spiral particles, beat- and voice-reactive scene changes, caption drawing, and strict FFmpeg MP4/audio muxing with the ultrafast H.264 preset.
 - Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions.
 - Local WAV and HTTP(S) audio import, plus ElevenLabs timestamped TTS and sound-effect generation.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.

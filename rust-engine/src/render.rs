@@ -235,7 +235,7 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());}
     }
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
-    let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","veryfast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
+    let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;let mut pixels=vec![0u8;w*h*4];
     let mut base_time=std::time::Duration::ZERO;let mut composite_time=std::time::Duration::ZERO;let mut caption_time=std::time::Duration::ZERO;let mut pipe_time=std::time::Duration::ZERO;
     for frame in 0..scene.frame_count(){let time=frame as f32/scene.fps as f32;let i=frame as usize;
