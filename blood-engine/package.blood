@@ -1,0 +1,8 @@
+Package {
+    name: "coded-video-blood"
+    src: "."
+    entry: "blood_engine.main"
+    deps: []
+    caps: []
+    ffi: Ffi { symbols: ["coded_video_*"] }
+}
