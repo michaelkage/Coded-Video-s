@@ -141,14 +141,13 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
     let zoom=1.0+motion*(0.035+0.055*progress);let crop_w=base_w/zoom;let crop_h=base_h/zoom;
     let pan_x=(progress-0.5)*motion*base_w*0.12;let pan_y=(progress*std::f32::consts::PI).sin()*motion*base_h*0.045;
     let reveal=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
-    if style==7 || style==11 {
+    if style==11 {
         let in_progress=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
         let out_progress=if layer[5]>0.001{((layer[2]-time)/layer[5]).clamp(0.0,1.0)}else{1.0};
-        let overlay_alpha=if style==7{(1.0-in_progress).clamp(0.0,1.0)*0.62}
-            else if in_progress<0.5{1.0-in_progress*2.0}
+        let overlay_alpha=if in_progress<0.5{1.0-in_progress*2.0}
             else if out_progress<0.5{1.0-out_progress*2.0}else{0.0};
         if overlay_alpha>0.015 {
-            let overlay=if style==7{[255.0,255.0,255.0]}else{[0.0,0.0,0.0]};
+            let overlay=[0.0,0.0,0.0];
             for di in (0..pixels.len()).step_by(4){blend_pixel(pixels,di,overlay,overlay_alpha);}
         }
     }
@@ -169,6 +168,13 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
             let mut a=alpha*(image[si+3] as f32/255.0);
             if style==10&&reveal<0.92&&((y/5)%9==0){a*=0.18;}
             blend_pixel(pixels,di,color,a);
+        }
+    }
+    if style==7 {
+        let flash_progress=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
+        let flash_alpha=(1.0-flash_progress)*0.52;
+        if flash_alpha>0.015 {
+            for di in (0..pixels.len()).step_by(4){blend_pixel(pixels,di,[255.0,255.0,255.0],flash_alpha);}
         }
     }
 }
