@@ -20,8 +20,9 @@ fn main()->Result<()>{
         Commands::Analyze{audio:input,fps,output}=>{let e=audio::analyze_wav(&input,fps)?;if let Some(p)=output.parent(){fs::create_dir_all(p)?;}fs::write(&output,serde_json::to_vec_pretty(&e)?)?;println!("wrote {}",output.display());}
         Commands::Transcribe{audio:input,output}=>{audio_ingest::transcribe_whisper(&input,&output)?;println!("wrote {}",output.display());}
         Commands::ParityProbe{output}=>{
-            let layers=[4.0,0.0,2.0,0.8,0.3,0.3,238.0,116.0,24.0,0.08,0.12,0.84,0.32,0.7,64.0,0.0,12.0,7.0,0.65, 6.0,0.0,2.0,0.65,0.2,0.2,70.0,165.0,190.0,0.05,0.35,0.9,0.3,0.8,32.0,0.0,0.0,0.0,0.8];
-            let pixels=coded_video_engine::render_frame_composited(0.8,96,54,0.62,0.37,0.21,0.72,&layers,"PARITY CHECK",&[],&[]);
+            let layers=[4.0,0.0,2.0,0.8,0.3,0.3,238.0,116.0,24.0,0.08,0.12,0.84,0.32,0.7,64.0,0.0,12.0,7.0,0.65, 6.0,0.0,2.0,0.65,0.2,0.2,70.0,165.0,190.0,0.05,0.35,0.9,0.3,0.8,32.0,0.0,0.0,0.0,0.8, 5.0,0.0,2.0,0.85,0.2,0.2,255.0,255.0,255.0,0.7,0.1,0.2,0.25,0.0,0.0,0.0,0.0,0.0];
+            let image=[30u8,200,255,255];let image_meta=[0u32,0,0,0,0,0,0,1,1];
+            let pixels=coded_video_engine::render_frame_composited(0.8,96,54,0.62,0.37,0.21,0.72,&layers,"PARITY CHECK",&image,&image_meta);
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}fs::write(&output,pixels)?;println!("wrote native parity frame {}",output.display());
         }
         Commands::Render{scene:path,output}=>{
