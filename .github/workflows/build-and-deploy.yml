@@ -59,7 +59,7 @@ jobs:
           import json, pathlib
           root = pathlib.Path("docs")
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "scenes": [{"id":"forged-in-code","title":"Rust & Blood: Forged in Code","duration_seconds":15,"width":1920,"height":1080,"fps":60,"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json"}], "renders": renders}
+          data = {"version": 1, "scenes": [{"id":"forged-in-code","title":"Rust & Blood: Forged in Code","duration_seconds":15,"width":1920,"height":1080,"fps":60,"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":json.loads(pathlib.Path("scenes/forged-in-code/scene.json").read_text()).get("layers",[])}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
           PY
       - uses: actions/upload-pages-artifact@v3
