@@ -1,0 +1,11 @@
+{
+  "id":"forged-in-code",
+  "title":"Rust & Blood: Forged in Code",
+  "duration_seconds":15.0,
+  "width":1920,
+  "height":1080,
+  "fps":60,
+  "audio":{"source":"procedural","path":"../../assets/audio/forged-in-code.wav","voiceover_text":"No cameras. No timelines. Just Rust, Blood, and pure math.","sfx_prompt":"Deep sub-bass heartbeat pulse followed by heavy metallic anvil strike and industrial hum."},
+  "captions":"captions.json",
+  "audio_data":"audio_data.json"
+}
