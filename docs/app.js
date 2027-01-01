@@ -9,10 +9,10 @@ function bands(t){
 function draw(t){
  const b=bands(t),gain=bloodPulse?bloodPulse(t,b.bass,b.mid,b.treble):1+b.bass*.75+b.mid*.25+b.treble*.10;b.bass=clamp(b.bass*gain);
  if(rustRender){
-  if(autoDirectorEnabled){for(let i=0;i<sceneLayers.length;i++){const layer=sceneLayers[i],slot=i*19+18;if(layer[18]===0&&(layer[0]===0||layer[0]===1||layer[0]===7||layer[0]===8))sceneLayerBuffer[slot]=clamp(.18+b.beat*.36+b.voice*.16);else sceneLayerBuffer[slot]=layer[18]}}
+  for(let i=0;i<sceneLayers.length;i++){const layer=sceneLayers[i],slot=i*19+18;if(autoDirectorEnabled&&layer[18]===0&&(layer[0]===0||layer[0]===1||layer[0]===7||layer[0]===8))sceneLayerBuffer[slot]=clamp(.18+b.beat*.36+b.voice*.16);else sceneLayerBuffer[slot]=layer[18]}
   const frameNo=Math.floor(t*60),cacheKey=frameNo+":"+editorRevision+":"+canvas.width+"x"+canvas.height;
   let bytes=frameCache.get(cacheKey);
-  if(!bytes){bytes=rustRender(t,canvas.width,canvas.height,b.bass,b.mid,b.treble,Math.max(b.beat,b.voice*.7),sceneLayerBuffer,sceneText,sceneImages,sceneImageMeta);frameCache.set(cacheKey,new Uint8ClampedArray(bytes));if(frameCache.size>48)frameCache.delete(frameCache.keys().next().value)}
+  if(!bytes){bytes=rustRender(t,canvas.width,canvas.height,b.bass,b.mid,b.treble,Math.max(b.beat,b.voice*.7),sceneLayerBuffer,sceneText,sceneImages,sceneImageMeta);frameCache.set(cacheKey,new Uint8ClampedArray(bytes));if(frameCache.size>8)frameCache.delete(frameCache.keys().next().value)}
   const frame=ctx.createImageData(canvas.width,canvas.height);frame.data.set(bytes);
   const blur=+$("#motionBlur").value||0;
   if(blur>0&&previousFramePixels&&previousFramePixels.length===frame.data.length){for(let i=0;i<frame.data.length;i+=4){const delta=Math.abs(frame.data[i]-previousFramePixels[i])+Math.abs(frame.data[i+1]-previousFramePixels[i+1])+Math.abs(frame.data[i+2]-previousFramePixels[i+2]);if(delta>24){frame.data[i]=frame.data[i]*(1-blur)+previousFramePixels[i]*blur;frame.data[i+1]=frame.data[i+1]*(1-blur)+previousFramePixels[i+1]*blur;frame.data[i+2]=frame.data[i+2]*(1-blur)+previousFramePixels[i+2]*blur}}}
@@ -55,7 +55,7 @@ async function wire(){
    duration=starter.duration_seconds||15;seek.max=duration;if(starter.audio_data)sceneEnvelope=await fetch(starter.audio_data).then(r=>r.json());
    sceneText="";const encodedLayers=[];sceneImageMeta=new Uint32Array((starter.layers||[]).length*3);let imageParts=[],imageOffset=0;
    for(let i=0;i<(starter.layers||[]).length;i++){const l=starter.layers[i];const kind={orb:0,bars:1,grid:2,vignette:3,text:4,image:5,waveform:6,particles:7,depth:8}[l.kind]??255;const textOffset=new TextEncoder().encode(sceneText).length;if(l.kind==="text")sceneText+=l.text||"";const textLength=new TextEncoder().encode(l.text||"").length;
-    const transition={fade:0,smooth:1,ease_out:2,ease_in_out:3,cinematic:4,wipe_left:5,wipe_right:5,flash:6,auto:3}[l.transition]??0,effect={none:0,grayscale:1,sepia:2,invert:3,duotone:4}[l.image_effect]??0,behavior={drift:0,orbit:1,burst:2,spiral:3}[l.particle_behavior]??0;
+    const transition={fade:0,smooth:1,ease_out:2,ease_in_out:3,cinematic:4,wipe_left:5,wipe_right:6,flash:7,auto:3}[l.transition]??0,effect={none:0,grayscale:1,sepia:2,invert:3,duotone:4}[l.image_effect]??0,behavior={drift:0,orbit:1,burst:2,spiral:3}[l.particle_behavior]??0;
     const slot14=kind===7?(l.particle_count??96):transition,slot15=kind===4?textOffset:kind===5?effect:kind===7?transition:0,slot16=kind===4?textLength:kind===5?(l.effect_strength??.8):kind===7?behavior:0;
     encodedLayers.push([kind,l.start,l.end,l.opacity,l.fade_in,l.fade_out,...l.color,l.x??.1,l.y??.1,l.layer_width??.8,l.layer_height??.8,l.amplitude??.5,slot14,slot15,slot16,i,l.beat_reactive??0]);
     if(l.kind==="image"&&l.asset){try{const im=await loadImageBytes(l.asset_url||l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}catch(error){console.warn("Image layer could not be loaded:",l.asset_url||l.asset,error)}}

@@ -25,7 +25,8 @@
         0,
         0,
         0
-      ]
+      ],
+      "transition": "auto"
     },
     {
       "kind": "grid",
@@ -39,7 +40,7 @@
         70,
         88
       ],
-      "transition": "smooth"
+      "transition": "auto"
     },
     {
       "kind": "orb",
@@ -52,7 +53,8 @@
         238,
         116,
         24
-      ]
+      ],
+      "transition": "auto"
     },
     {
       "kind": "bars",
@@ -66,7 +68,8 @@
         165,
         190
       ],
-      "beat_reactive": 0.55
+      "beat_reactive": 0.55,
+      "transition": "auto"
     },
     {
       "kind": "text",
@@ -86,7 +89,7 @@
       "layer_width": 0.84,
       "layer_height": 0.22,
       "beat_reactive": 0.18,
-      "transition": "smooth"
+      "transition": "auto"
     },
     {
       "kind": "waveform",
@@ -105,7 +108,8 @@
       "layer_width": 0.84,
       "layer_height": 0.22,
       "amplitude": 0.72,
-      "beat_reactive": 0.35
+      "beat_reactive": 0.35,
+      "transition": "auto"
     },
     {
       "kind": "particles",
@@ -125,7 +129,7 @@
       "layer_height": 0.82,
       "particle_count": 120,
       "beat_reactive": 0.65,
-      "transition": "ease_out",
+      "transition": "auto",
       "particle_behavior": "spiral"
     },
     {
@@ -145,7 +149,7 @@
       "layer_width": 0.8,
       "layer_height": 0.4,
       "beat_reactive": 0.5,
-      "transition": "ease_in_out"
+      "transition": "auto"
     },
     {
       "kind": "depth",
@@ -166,7 +170,7 @@
       "amplitude": 0.55,
       "particle_count": 96,
       "beat_reactive": 0.12,
-      "transition": "cinematic",
+      "transition": "auto",
       "image_effect": "none",
       "effect_strength": 0.8,
       "particle_behavior": "drift"

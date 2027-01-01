@@ -71,7 +71,7 @@ pub fn render_composited_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,tr
 
 fn transition_progress(value:f32,style:u8)->f32 {
     let p=value.clamp(0.0,1.0);
-    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, 4=>p*p*(3.0-2.0*p), 5=>p.powf(1.65), 6=>if p<0.25 {p*4.0}else{1.0}, _=>p }
+    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, 4=>p*p*(3.0-2.0*p), 5=>p, 6=>p, 7=>if p<0.25 {p*4.0}else{1.0}, _=>p }
 }
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
     let a=alpha;let inverse=1.0-a;
@@ -156,7 +156,8 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
             3=>{let radius2=(nx-0.5).powi(2)+(y_norm-0.5).powi(2);(radius2/(0.707*0.707)).clamp(0.0,1.0)*0.65},
-            8=>{let depth=((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt();let parallax=(time*0.22+depth*8.0).sin();(1.0-depth*1.35).clamp(0.0,1.0)*(0.12+amplitude*0.38)*(0.55+parallax*0.45)},\n            6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
+            8=>{let depth=((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt();let parallax=(time*0.22+depth*8.0).sin();(1.0-depth*1.35).clamp(0.0,1.0)*(0.12+amplitude*0.38)*(0.55+parallax*0.45)},
+            6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
             _=>0.0
         }*alpha;
         if strength>0.001{let i=xpix*4;let a=if kind==3{[0.0,0.0,0.0]}else{color};blend_pixel(row,i,a,strength);}
@@ -169,11 +170,11 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let kind=layer[0] as u8;let start=layer[1];let end=layer[2];if time<start||time>=end||end<=start{continue;}
         let elapsed=time-start;let remaining=end-time;
         let transition=if kind==7 {layer[15]} else {layer[14]};
-        let style=transition.clamp(0.0,3.0) as u8;
+        let style=transition.clamp(0.0,7.0) as u8;
         let fi=if layer[4]>0.0{transition_progress(elapsed/layer[4],style)}else{1.0};
         let fo=if layer[5]>0.0{transition_progress(remaining/layer[5],style)}else{1.0};
         let beat_reactive=layer[18].clamp(0.0,1.0);let beat_gain=1.0-beat_reactive+beat_reactive*(0.25+beat.clamp(0.0,1.0)*0.75);
-        let alpha=layer[3].clamp(0.0,1.0)*fi.min(fo)*beat_gain;if alpha<=0.001{continue;}
+        let alpha=layer[3].clamp(0.0,1.0)*(if style==5||style==6 {fo}else{fi.min(fo)})*beat_gain;if alpha<=0.001{continue;}
         let color=[layer[6].clamp(0.0,255.0),layer[7].clamp(0.0,255.0),layer[8].clamp(0.0,255.0)];
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
@@ -222,8 +223,8 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,"depth"=>8.0,_=>255.0},
         l.start,l.end,l.opacity,l.fade_in,l.fade_out,l.color[0] as f32,l.color[1] as f32,l.color[2] as f32,
         l.x,l.y,l.layer_width,l.layer_height,l.amplitude,
-        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>5.0,"flash"=>6.0,_=>0.0}},
-        if l.kind=="particles" {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
+        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,_=>0.0}},
+        if l.kind=="particles" {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
         if l.kind=="particles" {match l.particle_behavior.as_str(){"orbit"=>1.0,"burst"=>2.0,"spiral"=>3.0,"rain"=>4.0,"fountain"=>5.0,"vortex"=>6.0,_=>0.0}} else if l.kind=="image" {l.effect_strength} else {l.text.len() as f32},
         0.0,0.0,l.beat_reactive
     ]).collect();
@@ -240,7 +241,7 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     if scene.motion_blur>0.001 { let filter=format!("tmix=frames=2:weights='1 {:.3}'",scene.motion_blur); encoder.args(["-vf",&filter]); }
     encoder.args(["-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output);
     let mut child=encoder.stdin(Stdio::piped()).spawn()?;
-    let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;let mut pixels=vec![0u8;w*h*4];
+    let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;
     use std::sync::atomic::{AtomicU64,Ordering};
     let base_ns=AtomicU64::new(0);let composite_ns=AtomicU64::new(0);let caption_ns=AtomicU64::new(0);
     let pipe_started=std::time::Instant::now();

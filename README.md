@@ -93,6 +93,6 @@ ElevenLabs is an optional best-effort provider. The render never depends on its 
 
 - The audio director analyzes bass, midrange, treble, beat density and voice activity, then adapts authored fade pacing, transition selection for `auto` layers, and reactive intensity while preserving layer time bounds.
 - Extra visual layer: depth haze/parallax. Particle motion adds rain, fountain and vortex variants. Transitions add cinematic easing, wipe-style easing and flash easing.
-- Browser timeline editor selects layers and edits opacity, start/end time and transition in the live preview. Preview resolution, motion blur and WebM bitrate are adjustable. A bounded 48-frame cache reuses recently previewed frames during scrubbing.
+- Browser timeline editor selects layers and edits opacity, start/end time and transition in the live preview. Preview resolution, motion blur and WebM bitrate are adjustable. A bounded 8-frame cache reuses recently previewed frames during scrubbing.
 - Motion blur is currently a browser-preview effect; native MP4 rendering remains deterministic and uses the scene's Rust compositor. Browser editor changes are session-local and do not rewrite the source scene.
 - Native rendering uses Rayon row parallelism and a reusable spatial cache; browser frame caching is bounded to avoid unbounded memory growth. Parallel frame-batch rendering is scheduled in the native renderer with hardware-aware worker sizing.
