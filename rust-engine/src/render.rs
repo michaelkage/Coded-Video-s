@@ -139,7 +139,7 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
         let a=alpha*(image[si+3] as f32/255.0);blend_pixel(pixels,di,color,a);
     }}
 }
-fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){
+fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){
     let h_f=h as f32;let y_norm=y as f32/h_f;
     let local_y=(y_norm-yy)/lh.max(0.0001);
     for xpix in x_start..x_end{
@@ -190,12 +190,12 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let area=(x_end-x_start).saturating_mul(y_end-y_start);
         #[cfg(not(target_arch = "wasm32"))]
         if area>=196_608 {
-            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform));
+            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform));
         } else {
-            for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
+            for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
         }
         #[cfg(target_arch = "wasm32")]
-        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
+        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
     }
 }
 
