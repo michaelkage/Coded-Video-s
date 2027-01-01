@@ -59,7 +59,7 @@ mod tests {
 
     #[test]
     fn transition_is_zero_at_fade_in_start() {
-        let layers = [0.0, 0.0, 2.0, 1.0, 1.0, 0.0, 255.0, 255.0, 255.0];
+        let layers = [0.0, 0.0, 2.0, 1.0, 1.0, 0.0, 255.0, 255.0, 255.0, 0.1, 0.1, 0.8, 0.8, 0.5, 96.0, 0.0, 0.0, 0.0, 0.0];
         let base = render::render_frame(0.0, 64, 48, 0.5, 0.2, 0.1);
         assert_eq!(render_frame_composited(0.0, 64, 48, 0.5, 0.2, 0.1, 0.0, &layers, "", &[], &[]), base);
     }
