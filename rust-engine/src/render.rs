@@ -147,7 +147,7 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
 }
 fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,lw:f32,yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){
     let h_f=h as f32;let y_norm=y as f32/h_f;
-    let local_y=(y_norm-yy)/lh.max(0.0001);
+    let local_y=(y_norm-yy)/lh.max(0.0001);\n    let depth_pulse=0.92+0.08*(time*0.22).sin()+beat*0.05;
     for xpix in x_start..x_end{
         let nx=normalized_x[xpix];
         let local_x=local_xs[xpix];
@@ -156,7 +156,7 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
             3=>{let radius2=(nx-0.5).powi(2)+(y_norm-0.5).powi(2);(radius2/(0.707*0.707)).clamp(0.0,1.0)*0.65},
-            8=>{let depth=((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt();let parallax=(time*0.22+depth*8.0).sin();(1.0-depth*1.35).clamp(0.0,1.0)*(0.12+amplitude*0.38)*(0.55+parallax*0.45)},
+            8=>{let depth=(nx-0.5).powi(2)+(y_norm-0.5).powi(2);(1.0-depth*1.8).clamp(0.0,1.0)*(0.12+amplitude*0.38)*depth_pulse},
             6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
             _=>0.0
         }*alpha;
