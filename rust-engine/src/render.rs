@@ -147,7 +147,8 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
 }
 fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,lw:f32,yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){
     let h_f=h as f32;let y_norm=y as f32/h_f;
-    let local_y=(y_norm-yy)/lh.max(0.0001);\n    let depth_pulse=0.92+0.08*(time*0.22).sin()+beat*0.05;
+    let local_y=(y_norm-yy)/lh.max(0.0001);
+    let depth_pulse=0.92+0.08*(time*0.22).sin()+beat*0.05;
     for xpix in x_start..x_end{
         let nx=normalized_x[xpix];
         let local_x=local_xs[xpix];
