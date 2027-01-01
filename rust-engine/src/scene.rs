@@ -39,9 +39,9 @@ fn default_layer_end() -> f32 { 3600.0 }
 fn default_layer_opacity() -> f32 { 1.0 }
 fn default_transition() -> f32 { 0.5 }
 fn default_layer_color() -> [u8; 3] { [238, 116, 24] }
-fn default_x() -> f32 { 0.1 }
-fn default_y() -> f32 { 0.1 }
-fn default_size() -> f32 { 0.8 }
+fn default_x() -> f32 { 0.0 }
+fn default_y() -> f32 { 0.0 }
+fn default_size() -> f32 { 1.0 }
 fn default_amplitude() -> f32 { 0.5 }
 fn default_particle_count() -> u32 { 96 }
 
