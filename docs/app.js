@@ -40,7 +40,7 @@ async function wire(){
    sceneText="";const encodedLayers=[];sceneImageMeta=new Uint32Array((starter.layers||[]).length*3);let imageParts=[],imageOffset=0;
    for(let i=0;i<(starter.layers||[]).length;i++){const l=starter.layers[i];const kind={orb:0,bars:1,grid:2,vignette:3,text:4,image:5,waveform:6,particles:7}[l.kind]??255;const textOffset=new TextEncoder().encode(sceneText).length;if(l.kind==="text")sceneText+=l.text||"";const textLength=new TextEncoder().encode(l.text||"").length;
     encodedLayers.push([kind,l.start,l.end,l.opacity,l.fade_in,l.fade_out,...l.color,l.x??.1,l.y??.1,l.layer_width??.8,l.layer_height??.8,l.amplitude??.5,l.particle_count??96,textOffset,textLength,i,l.beat_reactive??0]);
-    if(l.kind==="image"&&l.asset){try{const im=await loadImageBytes(l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}catch(error){console.warn("Image layer could not be loaded:",l.asset,error)}}
+    if(l.kind==="image"&&l.asset){try{const im=await loadImageBytes(l.asset_url||l.asset);sceneImageMeta[i*3]=imageOffset;sceneImageMeta[i*3+1]=im.width;sceneImageMeta[i*3+2]=im.height;imageParts.push(im.bytes);imageOffset+=im.bytes.length}catch(error){console.warn("Image layer could not be loaded:",l.asset_url||l.asset,error)}}
    }
    sceneLayers=encodedLayers;sceneLayerBuffer=new Float32Array(encodedLayers.flat());sceneImages=new Uint8Array(imageOffset);let cursor=0;for(const part of imageParts){sceneImages.set(part,cursor);cursor+=part.length}
    $("#layerList").textContent=(starter.layers||[]).map(l=>layerNames[l.kind]||l.kind.toUpperCase()).join(" / ")||"NO LAYERS";
