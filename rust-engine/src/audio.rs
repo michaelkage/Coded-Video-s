@@ -86,7 +86,7 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
     let mut maxima=[1e-6f32;3];
     for row in &raw { for b in 0..3 { maxima[b]=maxima[b].max(row[b]); } }
     let bands:Vec<[f32;3]>=raw.iter().map(|r|[0,1,2].map(|i|(r[i]/maxima[i]).sqrt().clamp(0.0,1.0))).collect();
-    let mut beats=vec![0.0f32;flux.len()];
+    let mut beat_hits=vec![false;flux.len()];
     let mut last_beat:Option<usize>=None;
     for i in 2..flux.len().saturating_sub(1) {
         let from=i.saturating_sub(30);
@@ -95,18 +95,14 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
         let peak=flux[i]>=flux[i-1] && flux[i]>flux[i+1];
         let refractory=(fps as usize/3).max(1);
         if peak && flux[i]>mean*1.45 && flux[i]>1e-5 && last_beat.map(|p|i-p>=refractory).unwrap_or(true) {
-            beats[i]=1.0;
+            beat_hits[i]=true;
             last_beat=Some(i);
         }
     }
-    for i in 0..beats.len() {
-        if beats[i]>0.0 {
-            let decay=(fps as f32*0.18).max(1.0);
-            for j in i..(i+((fps as f32*0.18) as usize).max(1)).min(beats.len()) {
-                beats[j]=beats[j].max((-(j-i) as f32/decay).exp());
-            }
-        }
-    }
+    let mut beats=vec![0.0f32;flux.len()];
+    let decay=(fps as f32*0.18).max(1.0);
+    let mut most_recent=None;
+    for i in 0..beats.len(){if beat_hits[i]{most_recent=Some(i);}if let Some(hit)=most_recent{let age=i-hit;if age as f32<=decay{beats[i]=(-(age as f32)/decay).exp();}}}
     let rms_max=rms.iter().copied().fold(1e-6f32,f32::max);
     let rms=rms.into_iter().map(|v|(v/rms_max).sqrt().clamp(0.0,1.0)).collect();
     let mut out=AudioEnvelope{fps,bass:Vec::with_capacity(bands.len()),mid:Vec::with_capacity(bands.len()),treble:Vec::with_capacity(bands.len()),beats,rms};
