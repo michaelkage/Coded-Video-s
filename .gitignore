@@ -6,3 +6,5 @@ assets/audio/*.wav
 assets/audio/*.mp3
 *.tmp
 \n*.cache\n*.srt\n
+docs/audio/
+docs/data/
