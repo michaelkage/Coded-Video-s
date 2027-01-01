@@ -5,3 +5,4 @@ docs/renders/
 assets/audio/*.wav
 assets/audio/*.mp3
 *.tmp
+\n*.cache\n*.srt\n
