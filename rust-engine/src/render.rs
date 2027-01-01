@@ -18,21 +18,27 @@ pub fn render_frame(time: f32, width: u32, height: u32, bass: f32, mid: f32, tre
     pixels
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-pub fn composite_layers(pixels: &mut [u8], width: u32, height: u32, time: f32, bass: f32, mid: f32, treble: f32, layers: &[crate::scene::VisualLayer]) {
+pub fn composite_layer_data(pixels: &mut [u8], width: u32, height: u32, time: f32, bass: f32, mid: f32, treble: f32, layers: &[f32]) {
     let w = width as usize;
     let h = height as usize;
-    for layer in layers {
-        if time < layer.start || time >= layer.end { continue; }
-        let elapsed = time - layer.start;
-        let remaining = layer.end - time;
-        let fade_in = if layer.fade_in > 0.0 { (elapsed / layer.fade_in).clamp(0.0, 1.0) } else { 1.0 };
-        let fade_out = if layer.fade_out > 0.0 { (remaining / layer.fade_out).clamp(0.0, 1.0) } else { 1.0 };
-        let alpha = layer.opacity * fade_in.min(fade_out);
+    for layer in layers.chunks_exact(9) {
+        let kind = layer[0] as u8;
+        let start = layer[1];
+        let end = layer[2];
+        let opacity = layer[3].clamp(0.0, 1.0);
+        let fade_in = layer[4].max(0.0);
+        let fade_out = layer[5].max(0.0);
+        if time < start || time >= end || end <= start { continue; }
+        let elapsed = time - start;
+        let remaining = end - time;
+        let incoming = if fade_in > 0.0 { (elapsed / fade_in).clamp(0.0, 1.0) } else { 1.0 };
+        let outgoing = if fade_out > 0.0 { (remaining / fade_out).clamp(0.0, 1.0) } else { 1.0 };
+        let alpha = opacity * incoming.min(outgoing);
         if alpha <= 0.001 { continue; }
+        let color = [layer[6].clamp(0.0,255.0), layer[7].clamp(0.0,255.0), layer[8].clamp(0.0,255.0)];
         let cx = w as f32 * 0.5;
         let cy = h as f32 * 0.52;
-        let radius = w.min(h) as f32 * (0.12 + bass.clamp(0.0, 1.0) * 0.12);
+        let radius = w.min(h) as f32 * (0.12 + bass.clamp(0.0,1.0) * 0.12);
         for y in 0..h {
             for x in 0..w {
                 let nx = x as f32 / w.max(1) as f32;
@@ -40,23 +46,23 @@ pub fn composite_layers(pixels: &mut [u8], width: u32, height: u32, time: f32, b
                 let dx = x as f32 - cx;
                 let dy = y as f32 - cy;
                 let distance = (dx * dx + dy * dy).sqrt();
-                let strength = match layer.kind.as_str() {
-                    "orb" => (1.0 - ((distance - radius).abs() / (4.0 + bass * 34.0))).clamp(0.0, 1.0),
-                    "bars" => {
+                let strength = match kind {
+                    0 => (1.0 - ((distance - radius).abs() / (4.0 + bass * 34.0))).clamp(0.0,1.0),
+                    1 => {
                         let band = ((nx * 48.0 + time * 2.0).floor() as i32).rem_euclid(3);
                         let level = match band { 0 => bass, 1 => mid, _ => treble };
                         let bar_height = 0.08 + level * 0.35;
                         if (ny - 0.5).abs() < bar_height * 0.5 && nx.fract() * 48.0 > 0.12 { level } else { 0.0 }
                     },
-                    "grid" => {
+                    2 => {
                         let cell_x = w.max(1) as f32 / 24.0;
                         let cell_y = h.max(1) as f32 / 14.0;
                         let gx = ((x as f32 / cell_x).round() * cell_x - x as f32).abs();
                         let gy = ((y as f32 / cell_y).round() * cell_y - y as f32).abs();
                         if gx < 1.0 || gy < 1.0 { 0.28 + mid * 0.35 } else { 0.0 }
                     },
-                    "vignette" => {
-                        let edge = (((nx - 0.5).powi(2) + (ny - 0.5).powi(2)).sqrt() / 0.707).clamp(0.0, 1.0);
+                    3 => {
+                        let edge = (((nx - 0.5).powi(2) + (ny - 0.5).powi(2)).sqrt() / 0.707).clamp(0.0,1.0);
                         edge * edge * 0.65
                     },
                     _ => 0.0,
@@ -64,9 +70,9 @@ pub fn composite_layers(pixels: &mut [u8], width: u32, height: u32, time: f32, b
                 if strength <= 0.001 { continue; }
                 let i = (y * w + x) * 4;
                 for channel in 0..3 {
-                    let source = if layer.kind == "vignette" { 0.0 } else { layer.color[channel] as f32 };
+                    let source = if kind == 3 { 0.0 } else { color[channel] };
                     let target = pixels[i + channel] as f32;
-                    pixels[i + channel] = (target * (1.0 - strength) + source * strength).clamp(0.0, 255.0) as u8;
+                    pixels[i + channel] = (target * (1.0 - strength) + source * strength).clamp(0.0,255.0) as u8;
                 }
             }
         }
@@ -106,7 +112,8 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
         let treble=*envelope.treble.get(i).unwrap_or(&0.0);
         let reactive_bass=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
         let mut pixels=render_frame(time,scene.width,scene.height,reactive_bass,mid,treble);
-        composite_layers(&mut pixels,scene.width,scene.height,time,reactive_bass,mid,treble,&scene.layers);
+        let layer_data: Vec<f32> = scene.layers.iter().flat_map(|layer| [match layer.kind.as_str() { "orb" => 0.0, "bars" => 1.0, "grid" => 2.0, "vignette" => 3.0, _ => 255.0 }, layer.start, layer.end, layer.opacity, layer.fade_in, layer.fade_out, layer.color[0] as f32, layer.color[1] as f32, layer.color[2] as f32]).collect();
+        composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive_bass,mid,treble,&layer_data);
         draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));stdin.write_all(&pixels)?;
     }
     drop(stdin);let status=child.wait()?;anyhow::ensure!(status.success(),"FFmpeg encoding failed: {status}");Ok(())
