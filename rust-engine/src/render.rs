@@ -95,7 +95,7 @@ fn draw_text_layer(pixels:&mut[u8],w:usize,h:usize,text:&str,x:f32,y:f32,width:f
 }
 fn hash01(mut v:u32)->f32{v^=v>>16;v=v.wrapping_mul(0x7feb352d);v^=v>>15;v=v.wrapping_mul(0x846ca68b);v^=v>>16;(v as f32)/(u32::MAX as f32)}
 fn draw_particles(pixels:&mut[u8],w:usize,h:usize,time:f32,count:usize,x:f32,y:f32,width:f32,height:f32,color:[f32;3],alpha:f32,seed:u32){
-    for n in 0..count.min(512){let id=seed.wrapping_add(n as u32*0x9e3779b9);let px0=hash01(id);let py0=hash01(id^0xa511e9b3);
+    for n in 0..count.min(512){let id=seed.wrapping_add((n as u32).wrapping_mul(0x9e3779b9));let px0=hash01(id);let py0=hash01(id^0xa511e9b3);
         let px=((x+(px0+(time*(0.025+hash01(id^3)*0.08))) .fract()*width)*w as f32) as usize;
         let py=((y+(py0+(time*(0.015+hash01(id^7)*0.06))).fract()*height)*h as f32) as usize;
         let radius=if n%11==0{2}else{1};for dy in 0..radius{for dx in 0..radius{if px+dx<w&&py+dy<h{blend_pixel(pixels,((py+dy)*w+px+dx)*4,color,alpha);}}}
