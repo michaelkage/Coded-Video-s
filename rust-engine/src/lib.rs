@@ -51,7 +51,7 @@ mod tests {
         let layers = [0.0, 0.0, 2.0, 0.8, 0.4, 0.4, 238.0, 116.0, 24.0, 0.1, 0.1, 0.8, 0.8, 0.5, 96.0, 0.0, 0.0, 0.0, 0.0];
         let direct = render_frame_composited(0.8, 64, 48, 0.7, 0.3, 0.2, 0.0, &layers, "", &[], &[]);
         let mut expected = render::render_frame(0.8, 64, 48, 0.7, 0.3, 0.2);
-        render::composite_layer_data(&mut expected, 64, 48, 0.8, 0.7, 0.3, 0.0, &layers, "", &[], &[]);
+        render::composite_layer_data(&mut expected, 64, 48, 0.8, 0.7, 0.3, 0.2, 0.0, &layers, "", &[], &[]);
         assert_eq!(direct, expected);
     }
 
