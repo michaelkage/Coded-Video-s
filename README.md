@@ -4,14 +4,14 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- Scene metadata and caption timeline for Rust & Blood: Forged in Code.
+- Scene metadata, four independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis, deterministic RGBA rendering, caption drawing, and FFmpeg MP4 encoding.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette), timed fade-in/fade-out transitions, caption drawing, and strict FFmpeg MP4/audio muxing.
 - Local WAV and HTTP(S) audio import, plus ElevenLabs timestamped TTS and sound-effect generation.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
 - Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, and WebM recording.
-- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts and renders the starter scene.
+- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 900-frame starter scene, and verifies frame count, duration, and AAC audio before deployment.
 
 ## Requirements
 
@@ -30,7 +30,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- validate scenes/forged-in-co
 cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
 ```
 
-The starter scene generates a 48 kHz procedural WAV automatically when its source file is absent. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
+The starter scene uses ElevenLabs when `ELEVENLABS_API_KEY` is configured in GitHub repository Actions secrets; otherwise it generates a 48 kHz procedural WAV automatically. The published render is checked for exactly 900 frames, a roughly 15-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
 
 Analyze a WAV into 60 Hz frequency envelopes:
 
@@ -59,7 +59,7 @@ blood check blood-engine/
 blood build blood_engine.main --target wasm32-unknown-unknown --cdylib -o blood_engine.wasm
 ```
 
-Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory and rendering.
+Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory, multi-layer compositing, transitions, and rendering. The same Rust pixel renderer is compiled for native and WASM targets; the browser's live preview calls the WASM export. wasm-pack's optional binary optimizer is disabled because its bundled optimizer does not support the WASM instructions emitted by the current Rust toolchain.
 
 ## Browser preview
 
