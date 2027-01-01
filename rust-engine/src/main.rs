@@ -27,7 +27,7 @@ fn main()->Result<()>{
                 "local"=>{if source_path.extension().and_then(|x|x.to_str())==Some("wav"){fs::copy(&source_path,&wav_path)?;}else{audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
                 "url"=>{let downloaded=std::env::temp_dir().join(format!("coded-video-{}-source.media",s.id));audio_ingest::download_media(&s.audio.url,&downloaded)?;audio_ingest::convert_to_wav(&downloaded,&wav_path)?;}
                 "elevenlabs"=>{
-                    if std::env::var("ELEVENLABS_API_KEY").is_ok() {
+                    if std::env::var("ELEVENLABS_API_KEY").map(|key| !key.trim().is_empty()).unwrap_or(false) {
                         audio_ingest::generate_voiceover(&s.audio.voiceover_text,&s.audio.voice_id,&source_path,&root.join(&s.captions))?;
                         let voice_for_mix=if s.audio.sfx_prompt.trim().is_empty(){source_path.clone()}else{
                             let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
@@ -52,8 +52,9 @@ fn main()->Result<()>{
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}
             render::render_sequence(&s,&envelope,&words,&output).context("rendering MP4")?;
             let mux=output.with_extension("mux.mp4");
-            let status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&output).arg("-i").arg(&wav_path).args(["-c:v","copy","-c:a","aac","-shortest","-movflags","+faststart"]).arg(&mux).status();
-            if let Ok(st)=status{if st.success(){fs::rename(mux,&output)?;}}
+            let status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&output).arg("-i").arg(&wav_path).args(["-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&mux).status().context("FFmpeg is required to mux rendered video and audio")?;
+            anyhow::ensure!(status.success(), "FFmpeg audio mux failed: {status}");
+            fs::rename(&mux,&output)?;
             println!("rendered {}",output.display());
         }
     }Ok(())
