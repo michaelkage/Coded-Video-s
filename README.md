@@ -59,7 +59,7 @@ blood check blood-engine/
 blood build blood_engine.main --target wasm32-unknown-unknown --cdylib -o blood_engine.wasm
 ```
 
-Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory, multi-layer compositing, transitions, and rendering. The same Rust pixel renderer is compiled for native and WASM targets; the browser's live preview calls the WASM export. wasm-pack's optional binary optimizer is disabled because its bundled optimizer does not support the WASM instructions emitted by the current Rust toolchain.
+Blood is pre-alpha. The exported ABI is deliberately limited to a pure pulse-gain function; Rust owns frame memory, multi-layer compositing, transitions, and rendering. The same Rust pixel renderer and layer-compositing kernel are compiled for native and WASM targets; the browser's live preview calls the composited WASM export with the scene's exact layer timings and transition values. wasm-pack's optional binary optimizer is disabled because its bundled optimizer does not support the WASM instructions emitted by the current Rust toolchain.
 
 ## Browser preview
 
