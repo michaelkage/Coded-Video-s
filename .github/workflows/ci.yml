@@ -17,13 +17,20 @@ jobs:
       - name: Check browser syntax and scene data
         run: |
           node --check docs/app.js
+          node --check scripts/verify-wasm-parity.cjs
           python3 -m json.tool scenes/forged-in-code/scene.json >/dev/null
           python3 -m json.tool scenes/forged-in-code/captions.json >/dev/null
           python3 -m json.tool scenes/forged-in-code/audio_data.json >/dev/null
-      - name: Check and test
+      - name: Native tests and release build
         run: |
           cargo test --manifest-path rust-engine/Cargo.toml
           cargo build --release --lib --manifest-path rust-engine/Cargo.toml --target wasm32-unknown-unknown
+      - name: Verify native and WebAssembly pixels
+        run: |
+          cargo install wasm-pack --locked
+          cargo run --release --manifest-path rust-engine/Cargo.toml -- parity-probe --output /tmp/native.rgba
+          wasm-pack build rust-engine --target nodejs --out-dir /tmp/wasm-parity --out-name coded_video_parity --release
+          node scripts/verify-wasm-parity.cjs /tmp/wasm-parity/coded_video_parity.js /tmp/native.rgba
   blood:
     runs-on: ubuntu-latest
     steps:
