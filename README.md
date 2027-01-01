@@ -12,7 +12,7 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
 - Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, WebM recording, layer timeline/editor, live opacity/timing/transition controls, preview resolution, motion blur and export bitrate settings. A bounded eight-frame cache speeds up repeated timeline scrubbing.
-- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 900-frame starter scene, and verifies frame count, duration, and AAC audio before deployment.
+- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 1,440-frame story-driven starter film, and verifies frame count, duration, and AAC audio before deployment.
 
 ## Requirements
 
@@ -74,7 +74,7 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - ElevenLabs API access is optional and incurs provider usage charges; credentials are never stored in the repository.
 - Caption generation from Whisper is segment-level; ElevenLabs TTS uses character alignment grouped into words.
 - The browser currently has one authored starter film; the manifest can list additional scenes and rendered MP4s. Scenes contain a story logline, opening hook, and timed photographic shots with titles, purposes, camera motion and transitions. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe, flash, hard cut, crossfade, whip, glitch and dip-to-black styles. Shot images use crop-to-fill and subtle animated camera moves. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt shot choices, motion intensity and pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
-- CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 900-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
+- CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 1,440-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
 
 ## Layout
 
