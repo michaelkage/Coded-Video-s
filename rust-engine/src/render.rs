@@ -9,33 +9,33 @@ pub struct SpatialCache {
     width: usize,
     height: usize,
     distance: Vec<f32>,
-    glow: Vec<f32>,
     grain: Vec<u8>,
 }
 impl SpatialCache {
     pub fn matches(&self,width:u32,height:u32)->bool{self.width==width.clamp(1,3840) as usize&&self.height==height.clamp(1,2160) as usize}
     pub fn new(width: u32, height: u32) -> Self {
         let w=width.clamp(1,3840) as usize; let h=height.clamp(1,2160) as usize;
-        let mut distance=Vec::with_capacity(w*h);let mut glow=Vec::with_capacity(w*h);let mut grain=Vec::with_capacity(w*h);
-        let cx=w as f32*0.5;let cy=h as f32*0.52;let radius=w.min(h) as f32*0.7;
+        let mut distance=Vec::with_capacity(w*h);let mut grain=Vec::with_capacity(w*h);
+        let cx=w as f32*0.5;let cy=h as f32*0.52;
         for y in 0..h { for x in 0..w {
-            let dx=x as f32-cx;let dy=y as f32-cy;let d=(dx*dx+dy*dy).sqrt();
-            distance.push(d);glow.push((1.0-d/radius).clamp(0.0,1.0));
+            let dx=x as f32-cx;let dy=y as f32-cy;distance.push((dx*dx+dy*dy).sqrt());
             let mut z=(x as u32).wrapping_mul(374761393)^(y as u32).wrapping_mul(668265263);
             z=(z^(z>>13)).wrapping_mul(1274126177);grain.push((z>>24) as u8);
         }}
-        Self{width:w,height:h,distance,glow,grain}
+        Self{width:w,height:h,distance,grain}
     }
 }
 
-fn render_row(row:&mut[u8],y:usize,w:usize,time:f32,bass:f32,mid:f32,treble:f32,distance:&[f32],glow:&[f32],grain:&[u8]) {
-    let radius=w.min(distance.len()/w.max(1)) as f32*(0.12+bass*0.12);
+fn render_row(row:&mut[u8],y:usize,w:usize,time:f32,bass:f32,mid:f32,treble:f32,distance:&[f32],grain:&[u8]) {
+    let h=distance.len()/w.max(1);
+    let radius=w.min(h) as f32*(0.12+bass*0.12);
+    let glow_radius=w.min(h) as f32*0.7;
     let shift=(time*30.0).sin()*mid*18.0;
     let offset=y*w;
     for x in 0..w {
         let p=offset+x;let d=distance[p];
         let ring=(1.0-((d-radius-shift).abs()/(8.0+bass*24.0))).clamp(0.0,1.0);
-        let g=glow[p]*(0.12+bass*0.2);let i=x*4;
+        let g=(1.0-d/glow_radius).clamp(0.0,1.0)*(0.12+bass*0.2);let i=x*4;
         row[i]=(8.0+g*35.0+ring*150.0+grain[p] as f32*0.08) as u8;
         row[i+1]=(8.0+g*12.0+ring*35.0+treble*5.0) as u8;
         row[i+2]=(11.0+g*10.0+ring*24.0) as u8;row[i+3]=255;
@@ -46,9 +46,9 @@ pub fn render_frame_into(pixels:&mut Vec<u8>,cache:&SpatialCache,time:f32,bass:f
     let w=cache.width;let h=cache.height;pixels.resize(w*h*4,0);
     let b=bass.clamp(0.0,1.0);let m=mid.clamp(0.0,1.0);let t=treble.clamp(0.0,1.0);
     #[cfg(not(target_arch = "wasm32"))]
-    pixels.par_chunks_mut(w*4).enumerate().for_each(|(y,row)|render_row(row,y,w,time,b,m,t,&cache.distance,&cache.glow,&cache.grain));
+    pixels.par_chunks_mut(w*4).enumerate().for_each(|(y,row)|render_row(row,y,w,time,b,m,t,&cache.distance,&cache.grain));
     #[cfg(target_arch = "wasm32")]
-    for (y,row) in pixels.chunks_mut(w*4).enumerate(){render_row(row,y,w,time,b,m,t,&cache.distance,&cache.glow,&cache.grain);}
+    for (y,row) in pixels.chunks_mut(w*4).enumerate(){render_row(row,y,w,time,b,m,t,&cache.distance,&cache.grain);}
     let _=h;
 }
 pub fn render_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,treble:f32)->Vec<u8>{
@@ -65,6 +65,10 @@ pub fn render_composited_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,tr
     composite_layer_data(&mut pixels,width,height,time,bass,mid,treble,beat,layers,text,images,image_meta);pixels
 }
 
+fn transition_progress(value:f32,style:u8)->f32 {
+    let p=value.clamp(0.0,1.0);
+    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, _=>p }
+}
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
     let a=alpha.clamp(0.0,1.0);
     for c in 0..3{let v=pixels[index+c] as f32;pixels[index+c]=(v*(1.0-a)+color[c]*a).clamp(0.0,255.0) as u8;}
@@ -97,23 +101,45 @@ fn draw_text_layer(pixels:&mut[u8],w:usize,h:usize,text:&str,x:f32,y:f32,width:f
     }
 }
 fn hash01(mut v:u32)->f32{v^=v>>16;v=v.wrapping_mul(0x7feb352d);v^=v>>15;v=v.wrapping_mul(0x846ca68b);v^=v>>16;(v as f32)/(u32::MAX as f32)}
-fn draw_particles(pixels:&mut[u8],w:usize,h:usize,time:f32,count:usize,x:f32,y:f32,width:f32,height:f32,color:[f32;3],alpha:f32,seed:u32){
-    for n in 0..count.min(512){let id=seed.wrapping_add((n as u32).wrapping_mul(0x9e3779b9));let px0=hash01(id);let py0=hash01(id^0xa511e9b3);
-        let px=((x+(px0+(time*(0.025+hash01(id^3)*0.08))) .fract()*width)*w as f32) as usize;
-        let py=((y+(py0+(time*(0.015+hash01(id^7)*0.06))).fract()*height)*h as f32) as usize;
-        let radius=if n%11==0{2}else{1};for dy in 0..radius{for dx in 0..radius{if px+dx<w&&py+dy<h{blend_pixel(pixels,((py+dy)*w+px+dx)*4,color,alpha);}}}
+fn draw_particles(pixels:&mut[u8],w:usize,h:usize,time:f32,count:usize,x:f32,y:f32,width:f32,height:f32,color:[f32;3],alpha:f32,seed:u32,behavior:u8){
+    for n in 0..count.min(512){
+        let id=seed.wrapping_add((n as u32).wrapping_mul(0x9e3779b9));
+        let px0=hash01(id);let py0=hash01(id^0xa511e9b3);
+        let speed=0.18+hash01(id^3)*0.62;
+        let phase=px0*std::f32::consts::TAU;
+        let cycle=(time*speed+py0).fract();
+        let (nx,ny)=match behavior {
+            1=>(0.5+(phase+time*0.9).cos()*0.43,0.5+(phase+time*0.9).sin()*0.43),
+            2=>(0.5+phase.cos()*cycle*0.48,0.5+phase.sin()*cycle*0.48),
+            3=>{let angle=phase+time*1.35;let radius=0.08+cycle*0.4;(0.5+angle.cos()*radius,0.5+angle.sin()*radius)},
+            _=>((px0+time*(0.025+hash01(id^7)*0.08)).fract(),(py0+time*(0.015+hash01(id^11)*0.06)).fract())
+        };
+        let px=((x+nx*width)*w as f32) as usize;
+        let py=((y+ny*height)*h as f32) as usize;
+        let radius=if n%11==0{2}else{1};
+        for dy in 0..radius{for dx in 0..radius{if px+dx<w&&py+dy<h{blend_pixel(pixels,((py+dy)*w+px+dx)*4,color,alpha);}}}
     }
 }
 fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],meta:&[u32],layer_index:usize,alpha:f32){
     let m=layer_index*3;if m+2>=meta.len(){return;}let offset=meta[m] as usize;let iw=meta[m+1] as usize;let ih=meta[m+2] as usize;
     if iw==0||ih==0||offset.saturating_add(iw.saturating_mul(ih).saturating_mul(4))>image.len(){return;}
     let x0=(layer[9]*w as f32) as usize;let y0=(layer[10]*h as f32) as usize;let dw=((layer[11]*w as f32) as usize).max(1);let dh=((layer[12]*h as f32) as usize).max(1);
-    let x1=(x0+dw).min(w);let y1=(y0+dh).min(h);
+    let x1=(x0+dw).min(w);let y1=(y0+dh).min(h);let effect=layer[15] as u8;let strength=layer[16].clamp(0.0,1.0);
     for y in y0.min(h)..y1{let sy=(y-y0)*ih/dh;for x in x0.min(w)..x1{let sx=(x-x0)*iw/dw;let si=offset+(sy*iw+sx)*4;let di=(y*w+x)*4;
-        let a=alpha*(image[si+3] as f32/255.0);blend_pixel(pixels,di,[image[si] as f32,image[si+1] as f32,image[si+2] as f32],a);
+        let source=[image[si] as f32,image[si+1] as f32,image[si+2] as f32];
+        let luminance=source[0]*0.2126+source[1]*0.7152+source[2]*0.0722;
+        let transformed=match effect {
+            1=>[luminance,luminance,luminance],
+            2=>[(luminance*1.08+18.0).min(255.0),(luminance*0.92+10.0).min(255.0),(luminance*0.72).min(255.0)],
+            3=>[255.0-source[0],255.0-source[1],255.0-source[2]],
+            4=>[luminance*1.05+12.0,luminance*0.72+28.0,luminance*0.38+42.0],
+            _=>source
+        };
+        let color=[source[0]+(transformed[0]-source[0])*strength,source[1]+(transformed[1]-source[1])*strength,source[2]+(transformed[2]-source[2])*strength];
+        let a=alpha*(image[si+3] as f32/255.0);blend_pixel(pixels,di,color,a);
     }}
 }
-fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lw:f32,lh:f32,amplitude:f32,beat:f32){
+fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lw:f32,lh:f32,amplitude:f32,beat:f32,waveform:&[f32]){
     let h_f=h as f32;let y_norm=y as f32/h_f;
     for xpix in x_start..x_end{let nx=xpix as f32/w as f32;
         if nx<x||nx>x+lw||y_norm<yy||y_norm>yy+lh{continue;}
@@ -122,8 +148,8 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,
             0=>{let cx=(x+lw*0.5)*w as f32;let cy=(yy+lh*0.5)*h_f;let dx=xpix as f32-cx;let dy=y as f32-cy;let d=(dx*dx+dy*dy).sqrt();let r=w.min(h) as f32*(0.12+bass*0.12);(1.0-((d-r).abs()/(4.0+bass*34.0))).clamp(0.0,1.0)},
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
-            3=>{let edge=(((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt()/0.707).clamp(0.0,1.0);edge*edge*0.65},
-            6=>{let wave=(time*5.0+local_x*std::f32::consts::TAU*3.0).sin()*0.55+(time*2.3+local_x*std::f32::consts::TAU*7.0).sin()*0.2;let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
+            3=>{let radius2=(nx-0.5).powi(2)+(y_norm-0.5).powi(2);(radius2/(0.707*0.707)).clamp(0.0,1.0)*0.65},
+            6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
             _=>0.0
         }*alpha;
         if strength>0.001{let i=xpix*4;let a=if kind==3{[0.0,0.0,0.0]}else{color};blend_pixel(row,i,a,strength);}
@@ -133,23 +159,41 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
     let w=width as usize;let h=height as usize;if w==0||h==0{return;}
     for (li,layer) in layers.chunks_exact(19).enumerate(){
         let kind=layer[0] as u8;let start=layer[1];let end=layer[2];if time<start||time>=end||end<=start{continue;}
-        let elapsed=time-start;let remaining=end-time;let fi=if layer[4]>0.0{(elapsed/layer[4]).clamp(0.0,1.0)}else{1.0};let fo=if layer[5]>0.0{(remaining/layer[5]).clamp(0.0,1.0)}else{1.0};
+        let elapsed=time-start;let remaining=end-time;
+        let transition=if kind==7 {layer[15]} else {layer[14]};
+        let style=transition.clamp(0.0,3.0) as u8;
+        let fi=if layer[4]>0.0{transition_progress(elapsed/layer[4],style)}else{1.0};
+        let fo=if layer[5]>0.0{transition_progress(remaining/layer[5],style)}else{1.0};
         let beat_reactive=layer[18].clamp(0.0,1.0);let beat_gain=1.0-beat_reactive+beat_reactive*(0.25+beat.clamp(0.0,1.0)*0.75);
         let alpha=layer[3].clamp(0.0,1.0)*fi.min(fo)*beat_gain;if alpha<=0.001{continue;}
         let color=[layer[6].clamp(0.0,255.0),layer[7].clamp(0.0,255.0),layer[8].clamp(0.0,255.0)];
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
-        if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32));continue;}
+        if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,3.0) as u8);continue;}
         let x_start=(layer[9].clamp(0.0,1.0)*w as f32).floor() as usize;
         let x_end=((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).ceil() as usize;
         let y_start=(layer[10].clamp(0.0,1.0)*h as f32).floor() as usize;
         let y_end=((layer[10]+layer[12]).clamp(0.0,1.0)*h as f32).ceil() as usize;
         if x_end<=x_start||y_end<=y_start{continue;}
         let from=y_start*w*4;let to=y_end*w*4;
+        let mut waveform=Vec::new();
+        if kind==6 {
+            waveform.resize(w,0.0);
+            for xpix in x_start..x_end {
+                let nx=xpix as f32/w as f32;
+                let local_x=(nx-layer[9])/layer[11].max(0.0001);
+                waveform[xpix]=(time*5.0+local_x*std::f32::consts::TAU*3.0).sin()*0.55+(time*2.3+local_x*std::f32::consts::TAU*7.0).sin()*0.2;
+            }
+        }
+        let area=(x_end-x_start).saturating_mul(y_end-y_start);
         #[cfg(not(target_arch = "wasm32"))]
-        pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat));
+        if area>=196_608 {
+            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform));
+        } else {
+            for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform);}
+        }
         #[cfg(target_arch = "wasm32")]
-        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat);}
+        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform);}
     }
 }
 
@@ -165,23 +209,37 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let layer_data:Vec<f32>=scene.layers.iter().flat_map(|l|[
         match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,_=>255.0},
         l.start,l.end,l.opacity,l.fade_in,l.fade_out,l.color[0] as f32,l.color[1] as f32,l.color[2] as f32,
-        l.x,l.y,l.layer_width,l.layer_height,l.amplitude,l.particle_count as f32,0.0,l.text.len() as f32,0.0,l.beat_reactive
+        l.x,l.y,l.layer_width,l.layer_height,l.amplitude,
+        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,_=>0.0}},
+        if l.kind=="particles" {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
+        if l.kind=="particles" {match l.particle_behavior.as_str(){"orbit"=>1.0,"burst"=>2.0,"spiral"=>3.0,_=>0.0}} else if l.kind=="image" {l.effect_strength} else {l.text.len() as f32},
+        0.0,0.0,l.beat_reactive
     ]).collect();
     let mut text_data=String::new();let mut layer_data=layer_data;
     let mut image_data=Vec::<u8>::new();let mut image_meta=vec![0u32;scene.layers.len()*3];
     for (i,l) in scene.layers.iter().enumerate(){
-        let base=i*19;if l.kind=="particles"{layer_data[base+17]=i as f32;}if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
-        if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());layer_data[base+17]=i as f32;}
+        let base=i*19;layer_data[base+17]=i as f32;
+        if l.kind=="text"{let offset=text_data.len();text_data.push_str(&l.text);layer_data[base+15]=offset as f32;layer_data[base+16]=l.text.len() as f32;}
+        if l.kind=="image"{let decoded=image::open(scene_root.join(&l.asset)).with_context(||format!("decoding image layer {}",l.asset))?.to_rgba8();let (iw,ih)=decoded.dimensions();image_meta[i*3]=image_data.len() as u32;image_meta[i*3+1]=iw;image_meta[i*3+2]=ih;image_data.extend_from_slice(decoded.as_raw());}
     }
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
     let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","veryfast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;let mut pixels=vec![0u8;w*h*4];
+    let mut base_time=std::time::Duration::ZERO;let mut composite_time=std::time::Duration::ZERO;let mut caption_time=std::time::Duration::ZERO;let mut pipe_time=std::time::Duration::ZERO;
     for frame in 0..scene.frame_count(){let time=frame as f32/scene.fps as f32;let i=frame as usize;
         let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
+        let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
         let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
-        render_frame_into(&mut pixels,&cache,time,reactive,mid,treble);
-        composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive,mid,treble,beat,&layer_data,&text_data,&image_data,&image_meta);
-        draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));stdin.write_all(&pixels)?;
+        let stage=std::time::Instant::now();render_frame_into(&mut pixels,&cache,time,reactive,mid,treble);base_time+=stage.elapsed();
+        let stage=std::time::Instant::now();composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_time+=stage.elapsed();
+        let stage=std::time::Instant::now();draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));caption_time+=stage.elapsed();
+        let stage=std::time::Instant::now();stdin.write_all(&pixels)?;pipe_time+=stage.elapsed();
     }
+    let frames=scene.frame_count() as f64;
+    let total=base_time+composite_time+caption_time+pipe_time;
+    eprintln!("render profile: base={:.2}s composite={:.2}s captions={:.2}s ffmpeg_pipe={:.2}s total={:.2}s",
+        base_time.as_secs_f64(),composite_time.as_secs_f64(),caption_time.as_secs_f64(),pipe_time.as_secs_f64(),total.as_secs_f64());
+    eprintln!("render profile per frame: base={:.2}ms composite={:.2}ms pipe={:.2}ms; measured throughput={:.1} fps",
+        base_time.as_secs_f64()*1000.0/frames,composite_time.as_secs_f64()*1000.0/frames,pipe_time.as_secs_f64()*1000.0/frames,frames/total.as_secs_f64());
     drop(stdin);let status=child.wait()?;anyhow::ensure!(status.success(),"FFmpeg encoding failed: {status}");Ok(())
 }
