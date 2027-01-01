@@ -1,0 +1,106 @@
+use anyhow::{bail, Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+use crate::captions::Caption;
+
+fn api_key() -> Result<String> { std::env::var("ELEVENLABS_API_KEY").context("ELEVENLABS_API_KEY is not configured") }
+
+pub fn generate_voiceover(text: &str, voice_id: &str, audio_path: &Path, captions_path: &Path) -> Result<()> {
+    anyhow::ensure!(!text.trim().is_empty(), "voiceover text is empty");
+    let key = api_key()?;
+    let voice = if voice_id.trim().is_empty() { "JBFqnCBsd6RMkjVDRZzb" } else { voice_id };
+    let url = format!("https://api.elevenlabs.io/v1/text-to-speech/{voice}/with-timestamps?output_format=mp3_44100_128");
+    let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
+    let response: Value = client.post(url).header("xi-api-key", key)
+        .json(&serde_json::json!({"text":text,"model_id":"eleven_multilingual_v2"})).send()?.error_for_status()?.json()?;
+    let encoded = response.get("audio_base64").and_then(Value::as_str).context("ElevenLabs omitted audio_base64")?;
+    let audio = STANDARD.decode(encoded).context("invalid ElevenLabs audio base64")?;
+    anyhow::ensure!(!audio.is_empty() && audio.len() <= 100 * 1024 * 1024, "invalid or oversized generated audio");
+    if let Some(parent) = audio_path.parent() { fs::create_dir_all(parent)?; }
+    fs::write(audio_path, audio)?;
+    let alignment = response.get("alignment").or_else(|| response.get("normalized_alignment")).context("ElevenLabs omitted character alignment")?;
+    let chars = alignment.get("characters").and_then(Value::as_array).context("alignment characters missing")?;
+    let starts = alignment.get("character_start_times_seconds").and_then(Value::as_array).context("alignment starts missing")?;
+    let ends = alignment.get("character_end_times_seconds").and_then(Value::as_array).context("alignment ends missing")?;
+    anyhow::ensure!(chars.len() == starts.len() && chars.len() == ends.len(), "alignment arrays have different lengths");
+    let mut captions = Vec::<Caption>::new();
+    let mut word = String::new(); let mut word_start = 0.0f32; let mut word_end = 0.0f32;
+    for i in 0..chars.len() {
+        let ch = chars[i].as_str().unwrap_or("");
+        let start = starts[i].as_f64().unwrap_or(0.0) as f32;
+        let end = ends[i].as_f64().unwrap_or(start as f64) as f32;
+        if ch.chars().all(char::is_whitespace) {
+            if !word.is_empty() { captions.push(Caption { start: word_start, end: word_end.max(word_start + 0.01), text: std::mem::take(&mut word) }); }
+        } else {
+            if word.is_empty() { word_start = start; }
+            word.push_str(ch); word_end = end;
+        }
+    }
+    if !word.is_empty() { captions.push(Caption { start: word_start, end: word_end.max(word_start + 0.01), text: word }); }
+    if let Some(parent) = captions_path.parent() { fs::create_dir_all(parent)?; }
+    fs::write(captions_path, serde_json::to_vec_pretty(&captions)?)?;
+    Ok(())
+}
+
+pub fn generate_sound_effect(prompt: &str, duration: f32, output: &Path) -> Result<()> {
+    anyhow::ensure!(!prompt.trim().is_empty(), "sound-effect prompt is empty");
+    anyhow::ensure!((0.5..=30.0).contains(&duration), "SFX duration must be 0.5–30 seconds");
+    let key = api_key()?;
+    let client = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(120)).build()?;
+    let bytes = client.post("https://api.elevenlabs.io/v1/sound-generation").header("xi-api-key", key)
+        .json(&serde_json::json!({"text":prompt,"duration_seconds":duration,"prompt_influence":0.35,"model_id":"eleven_text_to_sound_v2"}))
+        .send()?.error_for_status()?.bytes()?;
+    anyhow::ensure!(!bytes.is_empty() && bytes.len() <= 100 * 1024 * 1024, "invalid or oversized SFX response");
+    if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
+    fs::write(output, &bytes)?;
+    Ok(())
+}
+
+pub fn download_media(url: &str, output: &Path) -> Result<()> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) { bail!("media URL must use HTTP(S)"); }
+    let response = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(60)).build()?.get(url).send()?.error_for_status()?;
+    let bytes = response.bytes()?;
+    anyhow::ensure!(!bytes.is_empty() && bytes.len() <= 100 * 1024 * 1024, "download empty or over 100 MiB");
+    if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
+    fs::write(output, &bytes)?;
+    Ok(())
+}
+
+pub fn convert_to_wav(input: &Path, output: &Path) -> Result<()> {
+    if let Some(parent) = output.parent() { fs::create_dir_all(parent)?; }
+    let status = Command::new("ffmpeg").args(["-y","-i"]).arg(input).args(["-vn","-ar","48000","-ac","2","-c:a","pcm_s16le"]).arg(output).status().context("FFmpeg is required to convert audio to WAV")?;
+    anyhow::ensure!(status.success(), "FFmpeg audio conversion failed: {status}");
+    Ok(())
+}
+
+pub fn transcribe_whisper(audio: &Path, captions_output: &Path) -> Result<()> {
+    let prefix = captions_output.with_extension("");
+    let status = Command::new("whisper-cli").arg("-f").arg(audio).arg("-osrt").arg("-of").arg(&prefix).status().context("whisper-cli is required for transcription")?;
+    anyhow::ensure!(status.success(), "whisper-cli failed: {status}");
+    let srt = prefix.with_extension("srt");
+    let source = fs::read_to_string(&srt).with_context(|| format!("reading {}", srt.display()))?;
+    let mut captions = Vec::new();
+    for block in source.split("\n\n") {
+        let mut lines = block.lines(); let mut timing = None;
+        for line in lines.by_ref() { if line.contains("-->") { timing = Some(line); break; } }
+        if let Some(line) = timing {
+            let mut pair = line.split("-->");
+            let start = parse_srt_time(pair.next().unwrap_or(""))?;
+            let end = parse_srt_time(pair.next().unwrap_or(""))?;
+            let text = lines.filter(|s| !s.trim().is_empty()).map(str::trim).collect::<Vec<_>>().join(" ");
+            if !text.is_empty() && end > start { captions.push(Caption { start, end, text }); }
+        }
+    }
+    anyhow::ensure!(!captions.is_empty(), "Whisper produced no timed caption segments");
+    if let Some(parent) = captions_output.parent() { fs::create_dir_all(parent)?; }
+    fs::write(captions_output, serde_json::to_vec_pretty(&captions)?)?;
+    Ok(())
+}
+fn parse_srt_time(value: &str) -> Result<f32> {
+    let value = value.trim().replace(',', ".");
+    let p: Vec<&str> = value.split(':').collect();
+    anyhow::ensure!(p.len() == 3, "invalid SRT timestamp: {value}");
+    let h: f32 = p[0].parse()?; let m: f32 = p[1].parse()?; let s: f32 = p[2].parse()?;
+    Ok(h * 3600.0 + m * 60.0 + s)
+}
