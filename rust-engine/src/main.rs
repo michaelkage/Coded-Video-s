@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser,Subcommand};
 use std::{fs,path::PathBuf,process::Command};
-use coded_video_engine::{audio,audio_ingest,captions,render,scene::Scene};
+use coded_video_engine::{audio,audio_ingest,captions,render,scene::{self,Scene}};
 
 #[derive(Parser)]
 #[command(name="coded-video",about="Audio-reactive video renderer")]
