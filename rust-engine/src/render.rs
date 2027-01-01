@@ -141,6 +141,17 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
     let zoom=1.0+motion*(0.035+0.055*progress);let crop_w=base_w/zoom;let crop_h=base_h/zoom;
     let pan_x=(progress-0.5)*motion*base_w*0.12;let pan_y=(progress*std::f32::consts::PI).sin()*motion*base_h*0.045;
     let reveal=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
+    if style==7 || style==11 {
+        let in_progress=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
+        let out_progress=if layer[5]>0.001{((layer[2]-time)/layer[5]).clamp(0.0,1.0)}else{1.0};
+        let overlay_alpha=if style==7{(1.0-in_progress).clamp(0.0,1.0)*0.62}
+            else if in_progress<0.5{1.0-in_progress*2.0}
+            else if out_progress<0.5{1.0-out_progress*2.0}else{0.0};
+        if overlay_alpha>0.015 {
+            let overlay=if style==7{[255.0,255.0,255.0]}else{[0.0,0.0,0.0]};
+            for di in (0..pixels.len()).step_by(4){blend_pixel(pixels,di,overlay,overlay_alpha);}
+        }
+    }
     let reveal_px=((x1.saturating_sub(x0)) as f32*reveal).ceil() as usize;
     for y in y0.min(h)..y1{
         let local_y=(y-y0) as f32/dh as f32;let sy=((ih as f32-crop_h)*0.5+local_y*crop_h+pan_y).clamp(0.0,(ih-1) as f32);
@@ -149,7 +160,7 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
             if (style==9||style==5)&&x>=x0+reveal_px{continue;}
             if style==6&&x<x1.saturating_sub(reveal_px){continue;}
             let local_x=(x-x0) as f32/dw as f32;
-            let sx=((iw as f32-crop_w)*0.5+local_x*crop_w+pan_x+glitch_band).clamp(0.0,(iw-1) as f32);
+            let whip_pan=if style==9{(1.0-reveal)*base_w*0.14}else{0.0};let sx=((iw as f32-crop_w)*0.5+local_x*crop_w+pan_x+whip_pan+glitch_band).clamp(0.0,(iw-1) as f32);
             let si=offset+(sy as usize*iw+sx as usize)*4;let di=(y*w+x)*4;
             let source=[image[si] as f32,image[si+1] as f32,image[si+2] as f32];
             let luminance=source[0]*0.2126+source[1]*0.7152+source[2]*0.0722;
