@@ -40,14 +40,19 @@ jobs:
           cargo install wasm-pack --locked
           wasm-pack build rust-engine --target web --out-dir ../docs/pkg --out-name coded_video --release
       - name: Render starter scene
-        run: cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
+        run: |
+          cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
+          mkdir -p docs/audio docs/data
+          cp assets/audio/forged-in-code.wav docs/audio/forged-in-code.wav
+          cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
+          cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
       - name: Generate media manifest
         run: |
           python3 - <<'PY'
           import json, pathlib
           root = pathlib.Path("docs")
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "scenes": [{"id":"forged-in-code","title":"Rust & Blood: Forged in Code","duration_seconds":15,"width":1920,"height":1080,"fps":60,"preview":"pkg/coded_video.js"}], "renders": renders}
+          data = {"version": 1, "scenes": [{"id":"forged-in-code","title":"Rust & Blood: Forged in Code","duration_seconds":15,"width":1920,"height":1080,"fps":60,"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json"}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
           PY
       - uses: actions/upload-pages-artifact@v3
