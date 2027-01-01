@@ -27,14 +27,19 @@ fn main()->Result<()>{
                 "local"=>{if source_path.extension().and_then(|x|x.to_str())==Some("wav"){fs::copy(&source_path,&wav_path)?;}else{audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
                 "url"=>{let downloaded=std::env::temp_dir().join(format!("coded-video-{}-source.media",s.id));audio_ingest::download_media(&s.audio.url,&downloaded)?;audio_ingest::convert_to_wav(&downloaded,&wav_path)?;}
                 "elevenlabs"=>{
-                    audio_ingest::generate_voiceover(&s.audio.voiceover_text,&s.audio.voice_id,&source_path,&root.join(&s.captions))?;
-                    let voice_for_mix=if s.audio.sfx_prompt.trim().is_empty(){source_path.clone()}else{
-                        let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
-                        let mixed=std::env::temp_dir().join(format!("coded-video-{}-mixed.mp3",s.id));
-                        audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx)?;
-                        audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed)?;mixed
-                    };
-                    audio_ingest::convert_to_wav(&voice_for_mix,&wav_path)?;
+                    if std::env::var("ELEVENLABS_API_KEY").is_ok() {
+                        audio_ingest::generate_voiceover(&s.audio.voiceover_text,&s.audio.voice_id,&source_path,&root.join(&s.captions))?;
+                        let voice_for_mix=if s.audio.sfx_prompt.trim().is_empty(){source_path.clone()}else{
+                            let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
+                            let mixed=std::env::temp_dir().join(format!("coded-video-{}-mixed.mp3",s.id));
+                            audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx)?;
+                            audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed)?;mixed
+                        };
+                        audio_ingest::convert_to_wav(&voice_for_mix,&wav_path)?;
+                    } else {
+                        eprintln!("ELEVENLABS_API_KEY missing; using procedural audio fallback.");
+                        audio::generate_procedural_wav(&wav_path,s.duration_seconds,48000)?;
+                    }
                 }
                 _=>unreachable!()
             }
