@@ -14,9 +14,37 @@ pub struct Scene {
     #[serde(default)] pub captions: String,
     #[serde(default)] pub audio_data: String,
     #[serde(default)] pub layers: Vec<VisualLayer>,
+    #[serde(default)] pub shots: Vec<Shot>,
+    #[serde(default)] pub story: StoryConfig,
     #[serde(default = "default_true")] pub auto_director: bool,
     #[serde(default)] pub motion_blur: f32,
 }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StoryConfig {
+    #[serde(default)] pub logline: String,
+    #[serde(default)] pub hook: String,
+}
+impl Default for StoryConfig {
+    fn default() -> Self { Self { logline: String::new(), hook: String::new() } }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Shot {
+    pub id: String,
+    pub title: String,
+    #[serde(default)] pub purpose: String,
+    pub asset: String,
+    pub start: f32,
+    pub end: f32,
+    #[serde(default = "default_transition_style")] pub transition: String,
+    #[serde(default = "default_shot_transition_seconds")] pub transition_seconds: f32,
+    #[serde(default = "default_shot_motion")] pub camera_motion: f32,
+    #[serde(default)] pub overlay_text: String,
+    #[serde(default)] pub hook: bool,
+}
+fn default_shot_transition_seconds() -> f32 { 0.28 }
+fn default_shot_motion() -> f32 { 0.55 }
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VisualLayer {
     pub kind: String,
@@ -88,16 +116,63 @@ impl Scene {
             if layer.kind == "text" && layer.text.trim().is_empty() { bail!("text layers require text"); }
             if layer.kind == "image" && layer.asset.trim().is_empty() { bail!("image layers require an asset path"); }
             if layer.particle_count > 512 { bail!("particle layers are limited to 512 particles"); }
-            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
+            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
             if !["none", "grayscale", "sepia", "invert", "duotone"].contains(&layer.image_effect.as_str()) { bail!("unsupported image effect: {}", layer.image_effect); }
             if !layer.effect_strength.is_finite() || !(0.0..=1.0).contains(&layer.effect_strength) { bail!("image effect strength must be within 0..=1"); }
             if !["drift", "orbit", "burst", "spiral", "rain", "fountain", "vortex"].contains(&layer.particle_behavior.as_str()) { bail!("unsupported particle behavior: {}", layer.particle_behavior); }
+        }
+        for shot in &self.shots {
+            if shot.id.trim().is_empty() || shot.title.trim().is_empty() || shot.asset.trim().is_empty() { bail!("shots require id, title and asset"); }
+            if !shot.start.is_finite() || !shot.end.is_finite() || shot.start < 0.0 || shot.end <= shot.start || shot.end > self.duration_seconds { bail!("shot timing is outside the scene: {}", shot.id); }
+            if !shot.transition_seconds.is_finite() || !(0.0..=2.0).contains(&shot.transition_seconds) { bail!("shot transition_seconds must be within 0..=2"); }
+            if !shot.camera_motion.is_finite() || !(0.0..=1.0).contains(&shot.camera_motion) { bail!("shot camera_motion must be within 0..=1"); }
+            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&shot.transition.as_str()) { bail!("unsupported shot transition: {}", shot.transition); }
         }
         if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }
         if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
         if self.audio.source == "url" && !self.audio.url.starts_with("https://") && !self.audio.url.starts_with("http://") { bail!("URL audio source requires an HTTP(S) URL"); }
         if self.audio.source == "elevenlabs" && self.audio.voiceover_text.trim().is_empty() { bail!("ElevenLabs audio source requires voiceover_text"); }
         Ok(())
+    }
+    pub fn visual_layers(&self) -> Vec<VisualLayer> {
+        let mut out = Vec::with_capacity(self.layers.len() + self.shots.len() * 2 + 1);
+        for shot in &self.shots {
+            let fade = if shot.transition == "cut" { 0.0 } else { shot.transition_seconds };
+            out.push(VisualLayer {
+                kind: "image".into(), start: shot.start, end: shot.end, opacity: 1.0,
+                fade_in: fade, fade_out: fade, color: [255,255,255], text: String::new(),
+                asset: shot.asset.clone(), x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
+                amplitude: shot.camera_motion, particle_count: 0, beat_reactive: 0.08,
+                transition: shot.transition.clone(), image_effect: "none".into(),
+                effect_strength: 1.0, particle_behavior: "drift".into(),
+            });
+        }
+        out.extend(self.layers.clone());
+        if !self.story.hook.trim().is_empty() {
+            out.push(VisualLayer {
+                kind: "text".into(), start: 0.08, end: 1.9, opacity: 1.0,
+                fade_in: 0.08, fade_out: 0.18, color: [255,244,224], text: self.story.hook.clone(),
+                asset: String::new(), x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
+                amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
+                transition: "glitch".into(), image_effect: "none".into(),
+                effect_strength: 0.8, particle_behavior: "drift".into(),
+            });
+        }
+        for shot in &self.shots {
+            if shot.overlay_text.trim().is_empty() { continue; }
+            let start = (shot.start + 0.12).min(shot.end - 0.05);
+            let end = (shot.end - 0.08).max(start + 0.05);
+            out.push(VisualLayer {
+                kind: "text".into(), start, end, opacity: 0.98,
+                fade_in: 0.16, fade_out: 0.22, color: [250,244,232],
+                text: shot.overlay_text.clone(), asset: String::new(),
+                x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
+                amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
+                transition: "cinematic".into(), image_effect: "none".into(),
+                effect_strength: 0.8, particle_behavior: "drift".into(),
+            });
+        }
+        out
     }
     pub fn frame_count(&self) -> u64 { (self.duration_seconds * self.fps as f32).ceil() as u64 }
 }
@@ -109,6 +184,14 @@ pub fn apply_audio_direction(scene:&mut Scene,envelope:&crate::audio::AudioEnvel
     let energy=(mean(&envelope.bass)*0.45+mean(&envelope.mid)*0.35+mean(&envelope.treble)*0.20).clamp(0.0,1.0);
     let voice=mean(&envelope.voice_activity).clamp(0.0,1.0);
     let beat_density=if envelope.beats.is_empty(){0.0}else{envelope.beats.iter().filter(|v|**v>0.35).count() as f32/envelope.beats.len() as f32};
+    for (index, shot) in scene.shots.iter_mut().enumerate() {
+        if shot.transition == "auto" {
+            shot.transition = if shot.hook { "glitch".into() }
+                else if beat_density > 0.34 { if index % 2 == 0 { "whip".into() } else { "glitch".into() } }
+                else if voice > 0.32 { "crossfade".into() } else { "cinematic".into() };
+        }
+        shot.camera_motion = (shot.camera_motion * (0.86 + energy * 0.28)).clamp(0.12, 1.0);
+    }
     for layer in &mut scene.layers {
         let span=(layer.end-layer.start).max(0.05);
         let pacing=(0.82+beat_density*0.34-voice*0.12).clamp(0.72,1.2);
@@ -130,7 +213,7 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],auto_director:true,motion_blur:0.0};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![],story:StoryConfig::default(),auto_director:true,motion_blur:0.0};
         let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:vec![0.8;30],rms:vec![0.5;30],voice_activity:vec![0.1;30]};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");
