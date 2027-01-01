@@ -48,13 +48,11 @@ fn main()->Result<()>{
             anyhow::ensure!(pad_status.success(), "audio duration normalization failed: {pad_status}");
             fs::rename(&padded_path,&wav_path)?;
             let envelope_path=root.join(&s.audio_data);
-            let mut envelope:audio::AudioEnvelope=if s.audio.source == "elevenlabs" { audio::analyze_wav(&wav_path,s.fps)? } else if envelope_path.exists(){serde_json::from_slice(&fs::read(&envelope_path)?)?}else{audio::analyze_wav(&wav_path,s.fps)?};
-            if envelope.bass.len()<s.frame_count() as usize||envelope.mid.len()<s.frame_count() as usize||envelope.treble.len()<s.frame_count() as usize{
-                envelope=audio::analyze_wav(&wav_path,s.fps)?;fs::write(&envelope_path,serde_json::to_vec_pretty(&envelope)?)?;
-            }
+            let envelope=audio::analyze_wav(&wav_path,s.fps)?;
+            fs::write(&envelope_path,serde_json::to_vec_pretty(&envelope)?)?;
             let caption_path=root.join(&s.captions);let words=if caption_path.exists(){captions::load(&caption_path)?}else{Vec::new()};
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}
-            render::render_sequence(&s,&envelope,&words,&output).context("rendering MP4")?;
+            render::render_sequence(&s,&envelope,&words,&output,root).context("rendering MP4")?;
             let mux=output.with_extension("mux.mp4");
             let status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&output).arg("-i").arg(&wav_path).args(["-map","0:v:0","-map","1:a:0","-c:v","copy","-c:a","aac","-b:a","192k","-shortest","-movflags","+faststart"]).arg(&mux).status().context("FFmpeg is required to mux rendered video and audio")?;
             anyhow::ensure!(status.success(), "FFmpeg audio mux failed: {status}");
