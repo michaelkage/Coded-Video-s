@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-engine
+      - name: Check and test
+        run: |
+          cargo fmt --manifest-path rust-engine/Cargo.toml -- --check
+          cargo test --manifest-path rust-engine/Cargo.toml
+          cargo build --release --lib --manifest-path rust-engine/Cargo.toml --target wasm32-unknown-unknown
+  blood:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          echo "BLOOD_TOOLCHAIN_AUTO=1" >> "$GITHUB_ENV"
+      - name: Build procedural kernel
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang lld
+          blood check blood-engine/
+          blood build blood_engine.main --target wasm32-unknown-unknown --cdylib -o /tmp/blood_engine.wasm
