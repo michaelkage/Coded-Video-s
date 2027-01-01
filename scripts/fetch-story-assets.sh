@@ -25,7 +25,7 @@ fetch "https://upload.wikimedia.org/wikipedia/commons/5/5a/Lunar_sun-synchronous
 optimize_still "$DEST/circuit-board.source.jpg" "$DEST/circuit-board.jpg"
 optimize_still "$DEST/shower-of-sparks.source.jpg" "$DEST/shower-of-sparks.jpg"
 optimize_still "$DEST/molten-metal.source.jpg" "$DEST/molten-metal.jpg"
-fi
+for file in circuit-board.jpg shower-of-sparks.jpg molten-metal.jpg welding.webm lunar-data-centers.webm; do
   test -s "$DEST/$file" || { echo "Missing story asset: $file" >&2; exit 1; }
 done
 echo "Fetched and optimized three licensed still images and two licensed video shots."
