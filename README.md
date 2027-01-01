@@ -16,7 +16,7 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 ## Requirements
 
 - Rust stable and Cargo.
-- FFmpeg with libx264, AAC, and libmp3lame encoders for native rendering and audio conversion/mixing.
+- FFmpeg with libx264, AAC, and libmp3lame encoders; native PNG/JPEG image decoding for native rendering and audio conversion/mixing.
 - Blood 0.0.28 and wasm-ld for the procedural kernel.
 - ELEVENLABS_API_KEY only when selecting the ElevenLabs audio source.
 - whisper-cli only when using the Transcribe command.
@@ -49,7 +49,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- transcribe assets/audio/inpu
 
 Set ELEVENLABS_API_KEY in the environment and set audio.source to elevenlabs, audio.path to an MP3 output path, and audio.voiceover_text in scene.json. Optionally set audio.voice_id and audio.sfx_prompt. Rendering requests the official timestamped TTS endpoint, derives word-level caption intervals from character alignment, optionally generates an SFX layer, mixes it with the voiceover, and converts the result to WAV for FFT and video muxing.
 
-No ElevenLabs request is made for the starter scene; it uses deterministic local procedural audio by default. Generated audio is not committed to Git.
+The starter scene calls ElevenLabs when the `ELEVENLABS_API_KEY` Actions secret is present; otherwise it uses a deterministic local procedural fallback. Generated audio is not committed to Git.
 
 ## Blood kernel
 
