@@ -139,11 +139,12 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
         let a=alpha*(image[si+3] as f32/255.0);blend_pixel(pixels,di,color,a);
     }}
 }
-fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lw:f32,lh:f32,amplitude:f32,beat:f32,waveform:&[f32]){
+fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],yy:f32,lh:f32,amplitude:f32,beat:f32,normalized_x:&[f32],local_xs:&[f32],waveform:&[f32]){
     let h_f=h as f32;let y_norm=y as f32/h_f;
-    for xpix in x_start..x_end{let nx=xpix as f32/w as f32;
-        if nx<x||nx>x+lw||y_norm<yy||y_norm>yy+lh{continue;}
-        let local_x=(nx-x)/lw.max(0.0001);let local_y=(y_norm-yy)/lh.max(0.0001);
+    let local_y=(y_norm-yy)/lh.max(0.0001);
+    for xpix in x_start..x_end{
+        let nx=normalized_x[xpix];
+        let local_x=local_xs[xpix];
         let strength=match kind{
             0=>{let cx=(x+lw*0.5)*w as f32;let cy=(yy+lh*0.5)*h_f;let dx=xpix as f32-cx;let dy=y as f32-cy;let d=(dx*dx+dy*dy).sqrt();let r=w.min(h) as f32*(0.12+bass*0.12);(1.0-((d-r).abs()/(4.0+bass*34.0))).clamp(0.0,1.0)},
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
@@ -157,6 +158,7 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,
 }
 pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f32,mid:f32,treble:f32,beat:f32,layers:&[f32],text:&str,images:&[u8],image_meta:&[u32]){
     let w=width as usize;let h=height as usize;if w==0||h==0{return;}
+    let normalized_x:Vec<f32>=(0..w).map(|x|x as f32/w as f32).collect();
     for (li,layer) in layers.chunks_exact(19).enumerate(){
         let kind=layer[0] as u8;let start=layer[1];let end=layer[2];if time<start||time>=end||end<=start{continue;}
         let elapsed=time-start;let remaining=end-time;
@@ -170,30 +172,30 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
         if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,3.0) as u8);continue;}
-        let x_start=(layer[9].clamp(0.0,1.0)*w as f32).floor() as usize;
-        let x_end=((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).ceil() as usize;
-        let y_start=(layer[10].clamp(0.0,1.0)*h as f32).floor() as usize;
-        let y_end=((layer[10]+layer[12]).clamp(0.0,1.0)*h as f32).ceil() as usize;
+        let x_start=((layer[9].clamp(0.0,1.0)*w as f32).ceil() as usize).min(w);
+        let x_end=(((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).floor() as usize+1).min(w);
+        let y_start=((layer[10].clamp(0.0,1.0)*h as f32).ceil() as usize).min(h);
+        let y_end=(((layer[10]+layer[12]).clamp(0.0,1.0)*h as f32).floor() as usize+1).min(h);
         if x_end<=x_start||y_end<=y_start{continue;}
         let from=y_start*w*4;let to=y_end*w*4;
+        let local_xs:Vec<f32>=normalized_x.iter().map(|nx|(*nx-layer[9])/layer[11].max(0.0001)).collect();
         let mut waveform=Vec::new();
         if kind==6 {
             waveform.resize(w,0.0);
             for xpix in x_start..x_end {
-                let nx=xpix as f32/w as f32;
-                let local_x=(nx-layer[9])/layer[11].max(0.0001);
+                let local_x=local_xs[xpix];
                 waveform[xpix]=(time*5.0+local_x*std::f32::consts::TAU*3.0).sin()*0.55+(time*2.3+local_x*std::f32::consts::TAU*7.0).sin()*0.2;
             }
         }
         let area=(x_end-x_start).saturating_mul(y_end-y_start);
         #[cfg(not(target_arch = "wasm32"))]
         if area>=196_608 {
-            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform));
+            pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform));
         } else {
-            for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform);}
+            for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
         }
         #[cfg(target_arch = "wasm32")]
-        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat,&waveform);}
+        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[10],layer[12],layer[13],beat,&normalized_x,&local_xs,&waveform);}
     }
 }
 
