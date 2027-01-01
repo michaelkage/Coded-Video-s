@@ -245,35 +245,26 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     encoder.args(["-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output);
     let mut child=encoder.stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;
-    use std::sync::atomic::{AtomicU64,Ordering};
-    let base_ns=AtomicU64::new(0);let composite_ns=AtomicU64::new(0);let caption_ns=AtomicU64::new(0);
-    let pipe_started=std::time::Instant::now();
+    let mut pixels=vec![0u8;w*h*4];
     let workers=rayon::current_num_threads().max(1);
-    let batch_size=(workers*2).clamp(2,16);
-    eprintln!("render farm: {} local workers, {}-frame bounded batches, {}x{} spatial cache",workers,batch_size,w,h);
-    for batch_start in (0..scene.frame_count()).step_by(batch_size) {
-        let batch_end=(batch_start+batch_size as u64).min(scene.frame_count());
-        let rendered:Vec<Vec<u8>>=(batch_start..batch_end).into_par_iter().map(|frame|{
-            let time=frame as f32/scene.fps as f32;let i=frame as usize;
-            let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
-            let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
-            let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
-            let mut frame_pixels=vec![0u8;w*h*4];
-            let stage=std::time::Instant::now();render_frame_into(&mut frame_pixels,&cache,time,reactive,mid,treble);base_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
-            let stage=std::time::Instant::now();composite_layer_data(&mut frame_pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
-            let stage=std::time::Instant::now();draw_caption(&mut frame_pixels,scene.width,scene.height,active(captions,time));caption_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
-            frame_pixels
-        }).collect();
-        for frame_pixels in rendered {stdin.write_all(&frame_pixels)?;}
+    eprintln!("render farm: {} local Rayon row workers, reusable frame buffer and {}x{} spatial cache",workers,w,h);
+    let mut base_time=std::time::Duration::ZERO;let mut composite_time=std::time::Duration::ZERO;let mut caption_time=std::time::Duration::ZERO;let mut pipe_time=std::time::Duration::ZERO;
+    let wall_started=std::time::Instant::now();
+    for frame in 0..scene.frame_count(){
+        let time=frame as f32/scene.fps as f32;let i=frame as usize;
+        let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
+        let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
+        let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
+        let stage=std::time::Instant::now();render_frame_into(&mut pixels,&cache,time,reactive,mid,treble);base_time+=stage.elapsed();
+        let stage=std::time::Instant::now();composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_time+=stage.elapsed();
+        let stage=std::time::Instant::now();draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));caption_time+=stage.elapsed();
+        let stage=std::time::Instant::now();stdin.write_all(&pixels)?;pipe_time+=stage.elapsed();
     }
-    let pipe_time=pipe_started.elapsed();
-    let base_time=std::time::Duration::from_nanos(base_ns.load(Ordering::Relaxed));
-    let composite_time=std::time::Duration::from_nanos(composite_ns.load(Ordering::Relaxed));
-    let caption_time=std::time::Duration::from_nanos(caption_ns.load(Ordering::Relaxed));
+    let wall_time=wall_started.elapsed();
     let frames=scene.frame_count() as f64;
-    let total=pipe_time;
-    eprintln!("render profile: base={:.2}s composite={:.2}s captions={:.2}s ffmpeg_pipe={:.2}s total={:.2}s",
-        base_time.as_secs_f64(),composite_time.as_secs_f64(),caption_time.as_secs_f64(),pipe_time.as_secs_f64(),total.as_secs_f64());
+    let total=wall_time;
+    eprintln!("render profile: base={:.2}s composite={:.2}s captions={:.2}s ffmpeg_pipe={:.2}s wall={:.2}s",
+        base_time.as_secs_f64(),composite_time.as_secs_f64(),caption_time.as_secs_f64(),pipe_time.as_secs_f64(),wall_time.as_secs_f64());
     eprintln!("render profile per frame: base={:.2}ms composite={:.2}ms pipe={:.2}ms; measured throughput={:.1} fps",
         base_time.as_secs_f64()*1000.0/frames,composite_time.as_secs_f64()*1000.0/frames,pipe_time.as_secs_f64()*1000.0/frames,frames/total.as_secs_f64());
     drop(stdin);let status=child.wait()?;anyhow::ensure!(status.success(),"FFmpeg encoding failed: {status}");Ok(())
