@@ -17,9 +17,7 @@ pub fn render_frame(time: f32, width: u32, height: u32, bass: f32, mid: f32, tre
 
 #[wasm_bindgen]
 pub fn render_frame_composited(time: f32, width: u32, height: u32, bass: f32, mid: f32, treble: f32, beat: f32, layers: &[f32], text: &str, images: &[u8], image_meta: &[u32]) -> Vec<u8> {
-    let mut pixels = render::render_frame(time, width, height, bass, mid, treble);
-    render::composite_layer_data(&mut pixels, width, height, time, bass, mid, treble, beat, layers, text, images, image_meta);
-    pixels
+    render::render_composited_frame(time, width, height, bass, mid, treble, beat, layers, text, images, image_meta)
 }
 
 #[wasm_bindgen]
