@@ -50,7 +50,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- transcribe assets/audio/inpu
 
 Set ELEVENLABS_API_KEY in the environment and set audio.source to elevenlabs, audio.path to an MP3 output path, and audio.voiceover_text in scene.json. Optionally set audio.voice_id and audio.sfx_prompt. Rendering requests the official timestamped TTS endpoint, derives word-level caption intervals from character alignment, optionally generates an SFX layer, mixes it with the voiceover, and converts the result to WAV for FFT and video muxing.
 
-The starter scene calls ElevenLabs when the `ELEVENLABS_API_KEY` Actions secret is present; otherwise it uses a deterministic local procedural fallback. The sample story fetches four openly licensed photographic assets at build time; credits and license terms are in `scenes/forged-in-code/ASSET-CREDITS.md`. Generated audio is not committed to Git.
+The starter scene calls ElevenLabs when the `ELEVENLABS_API_KEY` Actions secret is present; otherwise it uses a deterministic local procedural fallback. The sample story fetches four openly licensed still images and a Ghanaian welding video clip at build time; credits and license terms are in `scenes/forged-in-code/ASSET-CREDITS.md`. Generated audio is not committed to Git.
 
 ## Blood kernel
 
