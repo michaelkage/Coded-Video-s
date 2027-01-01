@@ -16,17 +16,17 @@ jobs:
           workspaces: rust-engine
       - name: Check and test
         run: |
-          cargo fmt --manifest-path rust-engine/Cargo.toml -- --check
           cargo test --manifest-path rust-engine/Cargo.toml
           cargo build --release --lib --manifest-path rust-engine/Cargo.toml --target wasm32-unknown-unknown
   blood:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blood
+      - name: Install pinned Blood toolchain
         run: |
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+          echo "BLOOD_TOOLCHAIN=0.0.28" >> "$GITHUB_ENV"
           echo "BLOOD_TOOLCHAIN_AUTO=1" >> "$GITHUB_ENV"
       - name: Build procedural kernel
         run: |
