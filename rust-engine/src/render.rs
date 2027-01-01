@@ -30,10 +30,11 @@ impl SpatialCache {
 
 fn render_row(row:&mut[u8],y:usize,w:usize,time:f32,bass:f32,mid:f32,treble:f32,distance:&[f32],glow:&[f32],grain:&[u8]) {
     let radius=w.min(distance.len()/w.max(1)) as f32*(0.12+bass*0.12);
+    let shift=(time*30.0).sin()*mid*18.0;
     let offset=y*w;
     for x in 0..w {
         let p=offset+x;let d=distance[p];
-        let ring=(1.0-((d-radius-(time*30.0).sin()*mid*18.0).abs()/(8.0+bass*24.0))).clamp(0.0,1.0);
+        let ring=(1.0-((d-radius-shift).abs()/(8.0+bass*24.0))).clamp(0.0,1.0);
         let g=glow[p]*(0.12+bass*0.2);let i=x*4;
         row[i]=(8.0+g*35.0+ring*150.0+grain[p] as f32*0.08) as u8;
         row[i+1]=(8.0+g*12.0+ring*35.0+treble*5.0) as u8;
@@ -112,15 +113,13 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
         let a=alpha*(image[si+3] as f32/255.0);blend_pixel(pixels,di,[image[si] as f32,image[si+1] as f32,image[si+2] as f32],a);
     }}
 }
-fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lw:f32,lh:f32,amplitude:f32,beat:f32){
+fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,time:f32,bass:f32,mid:f32,treble:f32,kind:u8,alpha:f32,color:[f32;3],x:f32,yy:f32,lw:f32,lh:f32,amplitude:f32,beat:f32){
     let h_f=h as f32;let y_norm=y as f32/h_f;
-    for xpix in 0..w{let nx=xpix as f32/w as f32;
+    for xpix in x_start..x_end{let nx=xpix as f32/w as f32;
         if nx<x||nx>x+lw||y_norm<yy||y_norm>yy+lh{continue;}
         let local_x=(nx-x)/lw.max(0.0001);let local_y=(y_norm-yy)/lh.max(0.0001);
-        let cx=(x+lw*0.5)*w as f32;let cy=(yy+lh*0.5)*h_f;
-        let dx=xpix as f32-cx;let dy=y as f32-cy;let d=(dx*dx+dy*dy).sqrt();
         let strength=match kind{
-            0=>{let r=w.min(h) as f32*(0.12+bass*0.12);(1.0-((d-r).abs()/(4.0+bass*34.0))).clamp(0.0,1.0)},
+            0=>{let cx=(x+lw*0.5)*w as f32;let cy=(yy+lh*0.5)*h_f;let dx=xpix as f32-cx;let dy=y as f32-cy;let d=(dx*dx+dy*dy).sqrt();let r=w.min(h) as f32*(0.12+bass*0.12);(1.0-((d-r).abs()/(4.0+bass*34.0))).clamp(0.0,1.0)},
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
             3=>{let edge=(((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt()/0.707).clamp(0.0,1.0);edge*edge*0.65},
@@ -141,10 +140,16 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,alpha);continue;}
         if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32));continue;}
+        let x_start=(layer[9].clamp(0.0,1.0)*w as f32).floor() as usize;
+        let x_end=((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).ceil() as usize;
+        let y_start=(layer[10].clamp(0.0,1.0)*h as f32).floor() as usize;
+        let y_end=((layer[10]+layer[12]).clamp(0.0,1.0)*h as f32).ceil() as usize;
+        if x_end<=x_start||y_end<=y_start{continue;}
+        let from=y_start*w*4;let to=y_end*w*4;
         #[cfg(not(target_arch = "wasm32"))]
-        pixels.par_chunks_mut(w*4).enumerate().for_each(|(y,row)|composite_row(row,y,w,h,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat));
+        pixels[from..to].par_chunks_mut(w*4).enumerate().for_each(|(row_index,row)|composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat));
         #[cfg(target_arch = "wasm32")]
-        for (y,row) in pixels.chunks_mut(w*4).enumerate(){composite_row(row,y,w,h,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat);}
+        for (row_index,row) in pixels[from..to].chunks_mut(w*4).enumerate(){composite_row(row,y_start+row_index,w,h,x_start,x_end,time,bass,mid,treble,kind,alpha,color,layer[9],layer[10],layer[11],layer[12],layer[13],beat);}
     }
 }
 
