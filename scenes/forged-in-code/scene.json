@@ -234,13 +234,16 @@
       "id": "purpose",
       "title": "THE PURPOSE",
       "purpose": "Widen the frame and let the story breathe before the reveal.",
-      "asset": "assets/data-center.jpg",
+      "asset": "assets/lunar-data-centers.webm",
       "start": 17.2,
       "end": 20.6,
       "transition": "crossfade",
       "transition_seconds": 0.38,
       "camera_motion": 0.58,
-      "overlay_text": "EVERY FRAME HAS A PURPOSE."
+      "overlay_text": "EVERY FRAME HAS A PURPOSE.",
+      "media_type": "video",
+      "source_offset": 12,
+      "playback_rate": 1
     },
     {
       "id": "the-film",
