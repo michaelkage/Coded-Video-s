@@ -6,9 +6,9 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 - Scene metadata, eight independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), selectable fade easing, image color effects, drift/orbit/burst/spiral particles, beat- and voice-reactive scene changes, caption drawing, and strict FFmpeg MP4/audio muxing with the ultrafast H.264 preset.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles), selectable fade easing, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles and depth haze, beat- and voice-reactive scene changes, caption drawing, and strict FFmpeg MP4/audio muxing with the ultrafast H.264 preset.
 - Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. The latest optimized 1080p CI render completed 900 frames in 14.97 seconds (60.1 measured FPS) on the GitHub Actions runner; actual throughput varies with hardware.
-- Local WAV and HTTP(S) audio import, plus ElevenLabs timestamped TTS and sound-effect generation.
+- Local WAV and HTTP(S) audio import, plus optional ElevenLabs timestamped TTS and sound-effect generation with automatic local audio fallback.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
 - Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, and WebM recording.
@@ -83,3 +83,16 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - scenes: scene configuration and timeline data
 - docs: static previewer and generated manifest
 - .github/workflows: CI and GitHub Pages build/deployment
+
+
+## Audio reliability and free-tier fallback
+
+ElevenLabs is an optional best-effort provider. The render never depends on its free-tier quota or availability: missing credentials, exhausted quota, rate limits, provider errors, malformed responses, or audio conversion failures automatically switch the scene to locally generated 48 kHz procedural audio. If optional sound-effect generation fails after voice generation succeeds, the voiceover is retained and rendering continues without the SFX. When remote word alignment is unavailable, fallback captions are generated with approximate timings from the narration text. No paid ElevenLabs capability is assumed.
+
+## Creative engine and browser editing
+
+- The audio director analyzes bass, midrange, treble, beat density and voice activity, then adapts authored fade pacing, transition selection for `auto` layers, and reactive intensity while preserving layer time bounds.
+- Extra visual layer: depth haze/parallax. Particle motion adds rain, fountain and vortex variants. Transitions add cinematic easing, wipe-style easing and flash easing.
+- Browser timeline editor selects layers and edits opacity, start/end time and transition in the live preview. Preview resolution, motion blur and WebM bitrate are adjustable. A bounded 48-frame cache reuses recently previewed frames during scrubbing.
+- Motion blur is currently a browser-preview effect; native MP4 rendering remains deterministic and uses the scene's Rust compositor. Browser editor changes are session-local and do not rewrite the source scene.
+- Native rendering uses Rayon row parallelism and a reusable spatial cache; browser frame caching is bounded to avoid unbounded memory growth. Parallel frame-batch rendering is scheduled in the native renderer with hardware-aware worker sizing.

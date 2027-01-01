@@ -4,6 +4,22 @@
 <main><section class="stage"><canvas id="screen" width="960" height="540" aria-label="Audio reactive scene preview"></canvas><video id="mp4" playsinline hidden></video><div class="overlay"><span id="sceneName">FORGED IN CODE</span><span id="clock">00:00.00 / 00:15.00</span></div></section>
 <section class="transport"><button id="play">PLAY</button><button id="back">−5S</button><button id="forward">+5S</button><input id="seek" type="range" min="0" max="15" step=".01" value="0"><button id="cc">CC ON</button><label>VOL <input id="volume" type="range" min="0" max="1" step=".01" value=".8"></label></section>
 <section class="layer-monitor"><span>SCENE LAYERS</span><strong id="layerList">LOADING</strong><span id="audioMetrics">BASS 0 · BEAT 0 · VOICE 0</span></section>
+<section class="editor">
+ <div class="editor-head"><h2>SCENE TIMELINE</h2><label><input id="autoDirector" type="checkbox" checked> AUDIO DIRECTOR</label></div>
+ <div id="timeline" class="timeline" aria-label="Scene layer timeline"></div>
+ <div class="editor-controls">
+  <label>OPACITY <input id="layerOpacity" type="range" min="0" max="1" step=".01" value="1"></label>
+  <label>START <input id="layerStart" type="number" min="0" step=".1" value="0"></label>
+  <label>END <input id="layerEnd" type="number" min=".1" step=".1" value="15"></label>
+  <label>TRANSITION <select id="layerTransition"><option value="0">FADE</option><option value="1">SMOOTH</option><option value="2">EASE OUT</option><option value="3">EASE IN/OUT</option><option value="4">CINEMATIC</option><option value="5">WIPE</option><option value="6">FLASH</option></select></label>
+ </div>
+ <div class="editor-controls">
+  <label>MOTION BLUR <input id="motionBlur" type="range" min="0" max=".45" step=".01" value=".12"></label>
+  <label>PREVIEW <select id="previewSize"><option value="960x540">960 × 540</option><option value="1280x720">1280 × 720</option><option value="1920x1080">1920 × 1080</option></select></label>
+  <label>WEBM BITRATE <select id="exportBitrate"><option value="4000000">4 Mbps</option><option value="8000000" selected>8 Mbps</option><option value="16000000">16 Mbps</option></select></label>
+ </div>
+ <p class="editor-note">Edits affect this browser preview and WebM capture. Native MP4 export uses the committed scene configuration.</p>
+</section>
 <section class="grid"><article><h2>MEDIA PICKER</h2><select id="scene"><option value="live:forged-in-code">LIVE · Rust & Blood: Forged in Code</option></select><p id="mediaMeta">LIVE WASM · 1920 × 1080 · 60 FPS · 15 seconds</p><label class="upload">DROP AUDIO / CHOOSE FILE<input id="audioFile" type="file" accept="audio/*"></label><audio id="audio" preload="metadata"></audio></article>
 <article><h2>RENDERED MEDIA</h2><div id="renders">No MP4 artifacts published yet.</div><button id="record">RECORD WEBM</button><a id="download" hidden>DOWNLOAD WEBM</a></article></section>
 <section class="wire"><span>REPOSITORY STATUS</span><strong id="repoStatus">Checking GitHub…</strong><span id="releaseStatus">Latest release: none detected</span></section></main>

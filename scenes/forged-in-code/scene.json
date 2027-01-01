@@ -147,5 +147,7 @@
       "beat_reactive": 0.5,
       "transition": "ease_in_out"
     }
-  ]
+  ],
+  "auto_director": true,
+  "motion_blur": 0.12
 }

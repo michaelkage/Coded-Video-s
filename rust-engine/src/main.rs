@@ -26,7 +26,7 @@ fn main()->Result<()>{
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}fs::write(&output,pixels)?;println!("wrote native parity frame {}",output.display());
         }
         Commands::Render{scene:path,output}=>{
-            let s=Scene::load(&path)?;let root=path.parent().unwrap_or(std::path::Path::new("."));
+            let mut s=Scene::load(&path)?;let root=path.parent().unwrap_or(std::path::Path::new("."));
             let source_path=root.join(&s.audio.path);
             let wav_path=std::env::temp_dir().join(format!("coded-video-{}.wav",s.id));
             match s.audio.source.as_str(){
@@ -34,18 +34,26 @@ fn main()->Result<()>{
                 "local"=>{if source_path.extension().and_then(|x|x.to_str())==Some("wav"){fs::copy(&source_path,&wav_path)?;}else{audio_ingest::convert_to_wav(&source_path,&wav_path)?;}}
                 "url"=>{let downloaded=std::env::temp_dir().join(format!("coded-video-{}-source.media",s.id));audio_ingest::download_media(&s.audio.url,&downloaded)?;audio_ingest::convert_to_wav(&downloaded,&wav_path)?;}
                 "elevenlabs"=>{
-                    if std::env::var("ELEVENLABS_API_KEY").map(|key| !key.trim().is_empty()).unwrap_or(false) {
+                    let attempt=(||->Result<()> {
                         audio_ingest::generate_voiceover(&s.audio.voiceover_text,&s.audio.voice_id,&source_path,&root.join(&s.captions))?;
                         let voice_for_mix=if s.audio.sfx_prompt.trim().is_empty(){source_path.clone()}else{
                             let sfx=std::env::temp_dir().join(format!("coded-video-{}-sfx.mp3",s.id));
                             let mixed=std::env::temp_dir().join(format!("coded-video-{}-mixed.mp3",s.id));
-                            audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx)?;
-                            audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed)?;mixed
+                            match audio_ingest::generate_sound_effect(&s.audio.sfx_prompt,s.duration_seconds.min(30.0).max(0.5),&sfx) {
+                                Ok(())=>{audio_ingest::mix_audio_layers(&source_path,&sfx,&mixed)?;mixed}
+                                Err(error)=>{eprintln!("Optional ElevenLabs SFX unavailable ({error:#}); continuing with voice only.");source_path.clone()}
+                            }
                         };
                         audio_ingest::convert_to_wav(&voice_for_mix,&wav_path)?;
-                    } else {
-                        eprintln!("ELEVENLABS_API_KEY missing; using procedural audio fallback.");
+                        Ok(())
+                    })();
+                    if let Err(error)=attempt {
+                        eprintln!("ElevenLabs generation failed ({error:#}); switching to local procedural audio.");
                         audio::generate_procedural_wav(&wav_path,s.duration_seconds,48000)?;
+                        let caption_path=root.join(&s.captions);
+                        if !caption_path.exists() || captions::load(&caption_path).is_err() {
+                            captions::write_fallback(&s.audio.voiceover_text,s.duration_seconds,&caption_path)?;
+                        }
                     }
                 }
                 _=>unreachable!()

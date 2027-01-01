@@ -71,7 +71,7 @@ pub fn render_composited_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,tr
 
 fn transition_progress(value:f32,style:u8)->f32 {
     let p=value.clamp(0.0,1.0);
-    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, _=>p }
+    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, 4=>p*p*(3.0-2.0*p), 5=>p.powf(1.65), 6=>if p<0.25 {p*4.0}else{1.0}, _=>p }
 }
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
     let a=alpha;let inverse=1.0-a;
@@ -156,7 +156,7 @@ fn composite_row(row:&mut[u8],y:usize,w:usize,h:usize,x_start:usize,x_end:usize,
             1=>{let band=((local_x*48.0+time*2.0).floor() as i32).rem_euclid(3);let v=match band{0=>bass,1=>mid,_=>treble};let bh=0.08+v*0.35;if(local_y-0.5).abs()<bh*0.5&&(local_x*48.0).fract()>0.12{v}else{0.0}},
             2=>{let gx=(local_x*24.0).fract();let gy=(local_y*14.0).fract();if gx<0.025||gx>0.975||gy<0.025||gy>0.975{0.28+mid*0.35}else{0.0}},
             3=>{let radius2=(nx-0.5).powi(2)+(y_norm-0.5).powi(2);(radius2/(0.707*0.707)).clamp(0.0,1.0)*0.65},
-            6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
+            8=>{let depth=((nx-0.5).powi(2)+(y_norm-0.5).powi(2)).sqrt();let parallax=(time*0.22+depth*8.0).sin();(1.0-depth*1.35).clamp(0.0,1.0)*(0.12+amplitude*0.38)*(0.55+parallax*0.45)},\n            6=>{let wave=*waveform.get(xpix).unwrap_or(&0.0);let center=0.5+wave*amplitude*(0.3+bass*0.7);(1.0-(local_y-center).abs()/(0.008+treble*0.012)).clamp(0.0,1.0)*(0.75+beat*0.25)},
             _=>0.0
         }*alpha;
         if strength>0.001{let i=xpix*4;let a=if kind==3{[0.0,0.0,0.0]}else{color};blend_pixel(row,i,a,strength);}
@@ -219,12 +219,12 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     use std::{io::Write,process::{Command,Stdio}};
     let w=scene.width as usize;let h=scene.height as usize;let cache=SpatialCache::new(scene.width,scene.height);
     let layer_data:Vec<f32>=scene.layers.iter().flat_map(|l|[
-        match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,_=>255.0},
+        match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,"depth"=>8.0,_=>255.0},
         l.start,l.end,l.opacity,l.fade_in,l.fade_out,l.color[0] as f32,l.color[1] as f32,l.color[2] as f32,
         l.x,l.y,l.layer_width,l.layer_height,l.amplitude,
-        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,_=>0.0}},
+        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>5.0,"flash"=>6.0,_=>0.0}},
         if l.kind=="particles" {match l.transition.as_str(){"smooth"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
-        if l.kind=="particles" {match l.particle_behavior.as_str(){"orbit"=>1.0,"burst"=>2.0,"spiral"=>3.0,_=>0.0}} else if l.kind=="image" {l.effect_strength} else {l.text.len() as f32},
+        if l.kind=="particles" {match l.particle_behavior.as_str(){"orbit"=>1.0,"burst"=>2.0,"spiral"=>3.0,"rain"=>4.0,"fountain"=>5.0,"vortex"=>6.0,_=>0.0}} else if l.kind=="image" {l.effect_strength} else {l.text.len() as f32},
         0.0,0.0,l.beat_reactive
     ]).collect();
     let mut text_data=String::new();let mut layer_data=layer_data;
@@ -237,16 +237,31 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let size=format!("{}x{}",scene.width,scene.height);let fps=scene.fps.to_string();
     let mut child=Command::new("ffmpeg").args(["-y","-f","rawvideo","-pixel_format","rgba","-video_size",&size,"-framerate",&fps,"-i","-","-an","-c:v","libx264","-preset","ultrafast","-crf","20","-threads","0","-pix_fmt","yuv420p","-movflags","+faststart"]).arg(output).stdin(Stdio::piped()).spawn()?;
     let mut stdin=child.stdin.take().ok_or_else(||anyhow::anyhow!("FFmpeg stdin unavailable"))?;let mut pixels=vec![0u8;w*h*4];
-    let mut base_time=std::time::Duration::ZERO;let mut composite_time=std::time::Duration::ZERO;let mut caption_time=std::time::Duration::ZERO;let mut pipe_time=std::time::Duration::ZERO;
-    for frame in 0..scene.frame_count(){let time=frame as f32/scene.fps as f32;let i=frame as usize;
-        let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
-        let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
-        let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
-        let stage=std::time::Instant::now();render_frame_into(&mut pixels,&cache,time,reactive,mid,treble);base_time+=stage.elapsed();
-        let stage=std::time::Instant::now();composite_layer_data(&mut pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_time+=stage.elapsed();
-        let stage=std::time::Instant::now();draw_caption(&mut pixels,scene.width,scene.height,active(captions,time));caption_time+=stage.elapsed();
-        let stage=std::time::Instant::now();stdin.write_all(&pixels)?;pipe_time+=stage.elapsed();
+    use std::sync::atomic::{AtomicU64,Ordering};
+    let base_ns=AtomicU64::new(0);let composite_ns=AtomicU64::new(0);let caption_ns=AtomicU64::new(0);
+    let pipe_started=std::time::Instant::now();
+    let workers=rayon::current_num_threads().max(1);
+    let batch_size=(workers*2).clamp(2,16);
+    eprintln!("render farm: {} local workers, {}-frame bounded batches, {}x{} spatial cache",workers,batch_size,w,h);
+    for batch_start in (0..scene.frame_count()).step_by(batch_size) {
+        let batch_end=(batch_start+batch_size as u64).min(scene.frame_count());
+        let rendered:Vec<Vec<u8>>=(batch_start..batch_end).into_par_iter().map(|frame|{
+            let time=frame as f32/scene.fps as f32;let i=frame as usize;
+            let bass=*envelope.bass.get(i).unwrap_or(&0.0);let mid=*envelope.mid.get(i).unwrap_or(&0.0);let treble=*envelope.treble.get(i).unwrap_or(&0.0);let beat=*envelope.beats.get(i).unwrap_or(&0.0);
+            let voice=*envelope.voice_activity.get(i).unwrap_or(&0.0);
+            let reactive=(bass*crate::pulse_gain(time,bass,mid,treble)).clamp(0.0,1.0);
+            let mut frame_pixels=vec![0u8;w*h*4];
+            let stage=std::time::Instant::now();render_frame_into(&mut frame_pixels,&cache,time,reactive,mid,treble);base_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
+            let stage=std::time::Instant::now();composite_layer_data(&mut frame_pixels,scene.width,scene.height,time,reactive,mid,treble,beat.max(voice*0.7),&layer_data,&text_data,&image_data,&image_meta);composite_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
+            let stage=std::time::Instant::now();draw_caption(&mut frame_pixels,scene.width,scene.height,active(captions,time));caption_ns.fetch_add(stage.elapsed().as_nanos() as u64,Ordering::Relaxed);
+            frame_pixels
+        }).collect();
+        for frame_pixels in rendered {stdin.write_all(&frame_pixels)?;}
     }
+    let pipe_time=pipe_started.elapsed();
+    let base_time=std::time::Duration::from_nanos(base_ns.load(Ordering::Relaxed));
+    let composite_time=std::time::Duration::from_nanos(composite_ns.load(Ordering::Relaxed));
+    let caption_time=std::time::Duration::from_nanos(caption_ns.load(Ordering::Relaxed));
     let frames=scene.frame_count() as f64;
     let total=base_time+composite_time+caption_time+pipe_time;
     eprintln!("render profile: base={:.2}s composite={:.2}s captions={:.2}s ffmpeg_pipe={:.2}s total={:.2}s",
