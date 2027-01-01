@@ -6,8 +6,8 @@ mkdir -p "$DEST"
 fetch() {
   local url="$1" output="$2"
   if [[ ! -s "$output" ]]; then
-    curl -fL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 "$url" -o "$output.tmp"
-    mv "$output.tmp" "$output"
+    curl -fL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 "$url" -o "$output.tmp.jpg"
+    mv "$output.tmp.jpg" "$output"
   fi
 }
 optimize_still() {
@@ -27,7 +27,7 @@ optimize_still "$DEST/circuit-board.source.jpg" "$DEST/circuit-board.jpg"
 optimize_still "$DEST/shower-of-sparks.source.jpg" "$DEST/shower-of-sparks.jpg"
 optimize_still "$DEST/molten-metal.source.jpg" "$DEST/molten-metal.jpg"
 if [[ ! -s "$DEST/data-center.jpg" || "$DEST/data-center.webp" -nt "$DEST/data-center.jpg" ]]; then
-  ffmpeg -hide_banner -loglevel error -y -i "$DEST/data-center.webp" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -q:v 3 "$DEST/data-center.jpg.tmp"
+  ffmpeg -hide_banner -loglevel error -y -i "$DEST/data-center.webp" -vf "scale=1920:1080:force_original_aspect_ratio=decrease" -q:v 3 "$DEST/data-center.jpg.tmp.jpg"
   mv "$DEST/data-center.jpg.tmp" "$DEST/data-center.jpg"
 fi
 for file in circuit-board.jpg shower-of-sparks.jpg data-center.jpg molten-metal.jpg welding.webm lunar-data-centers.webm; do
