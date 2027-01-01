@@ -26,7 +26,11 @@ fn main()->Result<()>{
             #[cfg(not(target_arch="wasm32"))]
             if s.audio.source=="procedural"&&!wav_path.exists(){audio::generate_procedural_wav(&wav_path,s.duration_seconds,48000)?;}
             let envelope_path=root.join(&s.audio_data);
-            let envelope=if envelope_path.exists(){serde_json::from_slice(&fs::read(envelope_path)?)?}else{audio::analyze_wav(&wav_path,s.fps)?};
+            let mut envelope: audio::AudioEnvelope=if envelope_path.exists(){serde_json::from_slice(&fs::read(&envelope_path)?)?}else{audio::analyze_wav(&wav_path,s.fps)?};
+            if envelope.bass.len() < s.frame_count() as usize || envelope.mid.len() < s.frame_count() as usize || envelope.treble.len() < s.frame_count() as usize {
+                envelope=audio::analyze_wav(&wav_path,s.fps)?;
+                fs::write(&envelope_path,serde_json::to_vec_pretty(&envelope)?)?;
+            }
             let caption_path=root.join(&s.captions);let words=if caption_path.exists(){captions::load(&caption_path)?}else{Vec::new()};
             if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}
             render::render_sequence(&s,&envelope,&words,&output).context("rendering MP4")?;
