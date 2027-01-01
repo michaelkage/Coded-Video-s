@@ -4,9 +4,9 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- Scene metadata, nine independently timed visual layers, and caption timeline for Rust & Blood: Forged in Code.
+- A 24-second, seven-shot story sequence for Rust & Blood: Forged in Code, with a scroll-stopping hook, narrative beats, real photographic imagery, camera moves, cut styles and timed title overlays.
 - Blood scalar visual-response kernel with a WebAssembly build.
-- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles and depth haze), cinematic/smooth/eased/wipe/flash transitions, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles, audio-directed pacing and beat/voice-reactive intensity, caption drawing, optional FFmpeg motion blur, and strict H.264 MP4/audio muxing.
+- Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles and depth haze), story-shot sequencing, cinematic crop-to-fill and Ken Burns camera motion, hard cuts, crossfades, whip wipes, glitch cuts, flash cuts and dip-to-black transitions, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles, audio-directed shot transitions and pacing, beat/voice-reactive intensity, caption drawing, optional FFmpeg motion blur, and strict H.264 MP4/audio muxing.
 - Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. Native rendering reuses spatial data and decoded assets, profiles each render pass, and renders rows in parallel across hardware-detected Rayon workers, reuses frame buffers, spatial maps and decoded assets, and lets FFmpeg select encoder threads automatically; measured throughput is recorded per CI render.
 - Local WAV and HTTP(S) audio import, plus optional ElevenLabs timestamped TTS and sound-effect generation with automatic local audio fallback.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
@@ -32,7 +32,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- parity-probe --output /tmp/n
 cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
 ```
 
-The starter scene tries ElevenLabs when `ELEVENLABS_API_KEY` is configured; missing keys, quota exhaustion, rate limits, provider errors, malformed responses or conversion failures automatically use a 48 kHz procedural WAV. Optional SFX failures retain the voice-only track. Generated voice, SFX and aligned captions are cached in GitHub Actions by scene configuration to avoid repeated free-tier usage. The published render is checked for exactly 900 frames, a roughly 15-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
+The starter scene tries ElevenLabs when `ELEVENLABS_API_KEY` is configured; missing keys, quota exhaustion, rate limits, provider errors, malformed responses or conversion failures automatically use a 48 kHz procedural WAV. Optional SFX failures retain the voice-only track. Generated voice, SFX and aligned captions are cached in GitHub Actions by scene configuration to avoid repeated free-tier usage. The published render is checked for exactly 1,440 frames, a 24-second duration, and an AAC audio stream. Imported media can be downloaded from an HTTP(S) URL by setting audio.source to url and audio.url in scene.json. Native audio is normalized to 48 kHz stereo WAV with FFmpeg.
 
 Analyze a WAV into 60 Hz frequency envelopes, including bass/mid/treble, adaptive spectral-flux beat pulses, RMS and smoothed speech-activity likelihood:
 
@@ -50,7 +50,7 @@ cargo run --manifest-path rust-engine/Cargo.toml -- transcribe assets/audio/inpu
 
 Set ELEVENLABS_API_KEY in the environment and set audio.source to elevenlabs, audio.path to an MP3 output path, and audio.voiceover_text in scene.json. Optionally set audio.voice_id and audio.sfx_prompt. Rendering requests the official timestamped TTS endpoint, derives word-level caption intervals from character alignment, optionally generates an SFX layer, mixes it with the voiceover, and converts the result to WAV for FFT and video muxing.
 
-The starter scene calls ElevenLabs when the `ELEVENLABS_API_KEY` Actions secret is present; otherwise it uses a deterministic local procedural fallback. Generated audio is not committed to Git.
+The starter scene calls ElevenLabs when the `ELEVENLABS_API_KEY` Actions secret is present; otherwise it uses a deterministic local procedural fallback. The sample story fetches four openly licensed photographic assets at build time; credits and license terms are in `scenes/forged-in-code/ASSET-CREDITS.md`. Generated audio is not committed to Git.
 
 ## Blood kernel
 
@@ -73,7 +73,7 @@ Open docs/index.html locally or enable GitHub Pages with the Actions deployment 
 - Whisper is an optional external whisper.cpp CLI binary, not bundled into the repository.
 - ElevenLabs API access is optional and incurs provider usage charges; credentials are never stored in the repository.
 - Caption generation from Whisper is segment-level; ElevenLabs TTS uses character alignment grouped into words.
-- The browser currently has one authored starter scene; the manifest can list additional scenes and rendered MP4s. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe and flash styles. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
+- The browser currently has one authored starter film; the manifest can list additional scenes and rendered MP4s. Scenes contain a story logline, opening hook, and timed photographic shots with titles, purposes, camera motion and transitions. Image layers accept local PNG/JPEG assets with none, grayscale, sepia, invert and duotone effects. Layer transitions support fade, smooth, ease-out, ease-in-out, cinematic, directional wipe, flash, hard cut, crossfade, whip, glitch and dip-to-black styles. Shot images use crop-to-fill and subtle animated camera moves. Particle layers support deterministic drift, orbit, burst, spiral, rain, fountain and vortex motion. The audio director can select `auto` transitions and adapt shot choices, motion intensity and pacing from beat density and speech activity. Browser editor changes are session-local; native MP4 exports use the committed scene configuration. Beat detection and voice-activity likelihood both drive reactive layer intensity and transitions.
 - CI is the authoritative build environment; it verifies native tests, WebAssembly compilation, native/WASM pixel parity, the 900-frame 1080p/60fps MP4, AAC mux, manifest assets, and the published GitHub Pages player.
 
 ## Layout
@@ -96,3 +96,15 @@ ElevenLabs is an optional best-effort provider. The render never depends on its 
 - Browser timeline editor selects layers and edits opacity, start/end time and transition in the live preview. Preview resolution, motion blur and WebM bitrate are adjustable. A bounded 8-frame cache reuses recently previewed frames during scrubbing.
 - Motion blur is currently a browser-preview effect; native MP4 rendering remains deterministic and uses the scene's Rust compositor. Browser editor changes are session-local and do not rewrite the source scene.
 - Native rendering uses Rayon row parallelism and a reusable spatial cache; browser frame caching is bounded to avoid unbounded memory growth. Parallel frame-batch rendering is scheduled in the native renderer with hardware-aware worker sizing.
+
+
+## Story and shot direction
+
+The starter film is authored as a short narrative rather than a continuous audio visualizer. Its seven shots move from a signal, through machine awakening and rising pressure, to a final reveal. Each shot has a purpose, source image, in/out points, transition, camera-motion amount and title overlay. The scene director selects whip/glitch/crossfade/cinematic transitions from beat density and voice activity while preserving authored cut points. Images are reframed to fill the frame and receive an animated push/pan. Sample imagery is downloaded by `scripts/fetch-story-assets.sh`; source creators and Creative Commons licenses are listed in `scenes/forged-in-code/ASSET-CREDITS.md`.
+
+Fetch the sample film's source imagery before running a local render:
+
+```sh
+bash scripts/fetch-story-assets.sh
+cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
+```
