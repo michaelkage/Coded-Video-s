@@ -1,10 +1,17 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use rustfft::{num_complex::Complex, FftPlanner};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AudioEnvelope { pub fps: u32, pub bass: Vec<f32>, pub mid: Vec<f32>, pub treble: Vec<f32> }
+pub struct AudioEnvelope {
+    pub fps: u32,
+    pub bass: Vec<f32>,
+    pub mid: Vec<f32>,
+    pub treble: Vec<f32>,
+    #[serde(default)] pub beats: Vec<f32>,
+    #[serde(default)] pub rms: Vec<f32>,
+}
 
 pub fn generate_procedural_wav(path: &Path, duration: f32, sample_rate: u32) -> Result<()> {
     anyhow::ensure!(duration > 0.0 && duration <= 3600.0, "invalid procedural audio duration");
@@ -22,14 +29,13 @@ pub fn generate_procedural_wav(path: &Path, duration: f32, sample_rate: u32) -> 
         let sub = (std::f32::consts::TAU * 39.0 * t).sin() * beat * 0.42;
         let sample = (hum + sub + strike * 0.55).clamp(-0.95, 0.95);
         let pcm = (sample * i16::MAX as f32) as i16;
-        writer.write_sample(pcm)?;
-        writer.write_sample(pcm)?;
+        writer.write_sample(pcm)?; writer.write_sample(pcm)?;
     }
-    writer.finalize()?;
-    Ok(())
+    writer.finalize()?; Ok(())
 }
 
 pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
+    anyhow::ensure!(fps > 0 && fps <= 240, "analysis FPS must be 1..=240");
     let mut reader = hound::WavReader::open(path).with_context(|| format!("opening WAV {}", path.display()))?;
     let spec = reader.spec();
     anyhow::ensure!(spec.channels > 0 && spec.sample_rate > 0, "invalid WAV format");
@@ -41,36 +47,91 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
         }
     };
     let mono: Vec<f32> = samples.chunks(spec.channels as usize).map(|c| c.iter().copied().sum::<f32>() / c.len() as f32).collect();
-    let hop = (spec.sample_rate / fps.max(1)).max(1) as usize;
-    let size = 1024usize;
+    let hop = (spec.sample_rate / fps).max(1) as usize;
+    let size = 2048usize;
     let mut planner = FftPlanner::<f32>::new();
     let fft = planner.plan_fft_forward(size);
-    let mut out = AudioEnvelope { fps, bass: Vec::new(), mid: Vec::new(), treble: Vec::new() };
-    for chunk in mono.chunks(hop) {
+    let mut raw = Vec::<[f32;3]>::new();
+    let mut rms = Vec::<f32>::new();
+    let mut flux = Vec::<f32>::new();
+    let mut previous = vec![0.0f32; size / 2];
+    for start in (0..mono.len()).step_by(hop) {
+        let end = (start + size).min(mono.len());
+        let window_samples = &mono[start..end];
         let mut buffer = vec![Complex { re: 0.0, im: 0.0 }; size];
-        for (i, sample) in chunk.iter().take(size).enumerate() {
-            let window = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / size as f32).cos();
-            buffer[i].re = *sample * window;
+        let mut square = 0.0f32;
+        for (i, sample) in window_samples.iter().enumerate() {
+            let hann = 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / size as f32).cos();
+            buffer[i].re = *sample * hann;
+            square += sample * sample;
         }
+        rms.push((square / window_samples.len().max(1) as f32).sqrt());
         fft.process(&mut buffer);
-        let mut bands = [0.0f32; 3]; let mut counts = [0usize; 3];
-        for (i, bin) in buffer.iter().take(size / 2).enumerate() {
-            let band = if i < 12 { 0 } else if i < 96 { 1 } else { 2 };
-            bands[band] += bin.norm(); counts[band] += 1;
+        let mut bands = [0.0f32;3];
+        let mut counts = [0usize;3];
+        let mut positive_flux = 0.0f32;
+        for (i, bin) in buffer.iter().take(size/2).enumerate() {
+            let magnitude = bin.norm() / size as f32;
+            let band = if i < 18 { 0 } else if i < 180 { 1 } else { 2 };
+            bands[band] += magnitude;
+            counts[band] += 1;
+            let weighted = (magnitude - previous[i]).max(0.0);
+            positive_flux += weighted;
+            previous[i] = magnitude;
         }
-        for i in 0..3 { bands[i] = (bands[i] / counts[i].max(1) as f32 / 12.0).clamp(0.0, 1.0); }
-        out.bass.push(bands[0]); out.mid.push(bands[1]); out.treble.push(bands[2]);
+        for i in 0..3 { bands[i] /= counts[i].max(1) as f32; }
+        raw.push(bands);
+        flux.push(positive_flux);
     }
+    let mut maxima=[1e-6f32;3];
+    for row in &raw { for b in 0..3 { maxima[b]=maxima[b].max(row[b]); } }
+    let bands:Vec<[f32;3]>=raw.iter().map(|r|[0,1,2].map(|i|(r[i]/maxima[i]).sqrt().clamp(0.0,1.0))).collect();
+    let mut beats=vec![0.0f32;flux.len()];
+    let mut last_beat:Option<usize>=None;
+    for i in 2..flux.len().saturating_sub(1) {
+        let from=i.saturating_sub(30);
+        let history=&flux[from..i];
+        let mean=history.iter().sum::<f32>()/history.len().max(1) as f32;
+        let peak=flux[i]>=flux[i-1] && flux[i]>flux[i+1];
+        let refractory=(fps as usize/3).max(1);
+        if peak && flux[i]>mean*1.45 && flux[i]>1e-5 && last_beat.map(|p|i-p>=refractory).unwrap_or(true) {
+            beats[i]=1.0;
+            last_beat=Some(i);
+        }
+    }
+    for i in 0..beats.len() {
+        if beats[i]>0.0 {
+            let decay=(fps as f32*0.18).max(1.0);
+            for j in i..(i+((fps as f32*0.18) as usize).max(1)).min(beats.len()) {
+                beats[j]=beats[j].max((-(j-i) as f32/decay).exp());
+            }
+        }
+    }
+    let rms_max=rms.iter().copied().fold(1e-6f32,f32::max);
+    let rms=rms.into_iter().map(|v|(v/rms_max).sqrt().clamp(0.0,1.0)).collect();
+    let mut out=AudioEnvelope{fps,bass:Vec::with_capacity(bands.len()),mid:Vec::with_capacity(bands.len()),treble:Vec::with_capacity(bands.len()),beats,rms};
+    for row in bands {out.bass.push(row[0]);out.mid.push(row[1]);out.treble.push(row[2]);}
     Ok(out)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn download_audio(url: &str, destination: &Path) -> Result<()> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) { bail!("audio URL must use HTTP(S)"); }
-    let response = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(45)).build()?.get(url).send()?.error_for_status()?;
-    let bytes = response.bytes()?;
-    if bytes.len() > 100 * 1024 * 1024 { bail!("audio download exceeds 100 MiB limit"); }
-    if let Some(parent) = destination.parent() { fs::create_dir_all(parent)?; }
-    fs::write(destination, &bytes)?;
-    Ok(())
+pub fn download_audio(url:&str,destination:&Path)->Result<()> {
+    if !(url.starts_with("https://")||url.starts_with("http://")) { anyhow::bail!("audio URL must use HTTP(S)"); }
+    let response=reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(45)).build()?.get(url).send()?.error_for_status()?;
+    let bytes=response.bytes()?;anyhow::ensure!(bytes.len()<=100*1024*1024,"audio download exceeds 100 MiB limit");
+    if let Some(parent)=destination.parent(){fs::create_dir_all(parent)?;}fs::write(destination,&bytes)?;Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn analysis_returns_aligned_finite_envelopes() {
+        let path=std::env::temp_dir().join(format!("coded-video-audio-test-{}.wav",std::process::id()));
+        generate_procedural_wav(&path,2.0,48000).unwrap();
+        let e=analyze_wav(&path,60).unwrap();
+        assert!(!e.bass.is_empty());assert_eq!(e.bass.len(),e.mid.len());assert_eq!(e.mid.len(),e.treble.len());assert_eq!(e.bass.len(),e.beats.len());assert_eq!(e.bass.len(),e.rms.len());
+        assert!(e.bass.iter().chain(&e.mid).chain(&e.treble).chain(&e.beats).chain(&e.rms).all(|v|v.is_finite()&&(0.0..=1.0).contains(v)));
+        let _=fs::remove_file(path);
+    }
 }
