@@ -105,12 +105,14 @@ jobs:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           curl --fail --silent --show-error --retry 8 --retry-delay 5 "$PAGE_URL" -o /tmp/player.html
           grep -q 'app.js' /tmp/player.html
           for asset in app.js style.css pkg/coded_video.js pkg/coded_video_bg.wasm pkg/blood_engine.wasm; do curl --fail --silent --show-error "$PAGE_URL/$asset" -o /dev/null; done
           curl --fail --silent --show-error "$PAGE_URL/manifest.json" -o /tmp/manifest.json
           python3 - "$PAGE_URL" /tmp/manifest.json <<'PY'
-          import json, sys, urllib.request
+          import json, sys, urllib.request, subprocess, pathlib
           base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
           data = json.load(open(path))
           scene = data["scenes"][0]
@@ -118,6 +120,22 @@ jobs:
           for item in urls:
               with urllib.request.urlopen(base + item) as response:
                   if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")
-                  if item.endswith(".mp4") and response.headers.get("Content-Length") == "0": raise SystemExit("Empty MP4: " + item)
-          print("Published player, WASM, audio, captions and MP4 all returned HTTP 200.")
+          mp4s = [r["url"] for r in data["renders"] if r["url"].endswith(".mp4")]
+          if not mp4s: raise SystemExit("Manifest has no published MP4 render")
+          media_url = base + mp4s[0]
+          request = urllib.request.Request(media_url, headers={"Range": "bytes=0-1023"})
+          with urllib.request.urlopen(request) as response:
+              if response.status != 206: raise SystemExit(f"MP4 range request returned HTTP {response.status}, expected 206")
+              if not response.headers.get("Content-Type", "").startswith("video/mp4"): raise SystemExit("Published render has incorrect Content-Type")
+              if len(response.read()) == 0: raise SystemExit("Published MP4 returned an empty byte range")
+          published = pathlib.Path("/tmp/published-render.mp4")
+          with urllib.request.urlopen(media_url) as response: published.write_bytes(response.read())
+          probe = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-count_frames", "-show_streams", "-show_format", "-of", "json", str(published)]))
+          video = next(s for s in probe["streams"] if s["codec_type"] == "video")
+          audio = next(s for s in probe["streams"] if s["codec_type"] == "audio")
+          assert int(video["nb_read_frames"]) == 900, video
+          assert (video["width"], video["height"], video["r_frame_rate"], video["codec_name"]) == (1920, 1080, "60/1", "h264"), video
+          assert audio["codec_name"] == "aac", audio
+          print(f"Published MP4 playback check passed: {video['nb_read_frames']} H.264 frames, 1920x1080@60, AAC audio; HTTP range supported.")
+          print("Published player, WASM, audio, captions and media assets all returned HTTP 200.")
           PY

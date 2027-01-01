@@ -4,7 +4,7 @@ const wasmPath=path.resolve(process.argv[2]);
 const nativePath=path.resolve(process.argv[3]);
 const wasm=require(wasmPath);
 const layers=new Float32Array([
-  4,0,2,.8,.3,.3,238,116,24,.08,.12,.84,.32,.7,64,0,12,7,.65,
+  4,0,2,.8,.3,.3,238,116,24,.08,.12,.84,.32,.7,0,0,12,7,.65,
   6,0,2,.65,.2,.2,70,165,190,.05,.35,.9,.3,.8,32,0,0,0,.8,
   5,0,2,.85,.2,.2,255,255,255,.7,.1,.2,.25,0,0,0,0,0
 ]);
