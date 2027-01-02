@@ -60,7 +60,7 @@ jobs:
           fi
           test -n "$prompt"
           echo "Directing a fresh eight-shot story from the selected prompt."
-          cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$prompt" --output scenes/forged-in-code/generated-scene.json
+          cargo run --manifest-path rust-engine/Cargo.toml -- story "$prompt" --output scenes/forged-in-code/generated-scene.json
       - name: Restore AI visual and optional ElevenLabs media cache
         uses: actions/cache@v4
         with:
