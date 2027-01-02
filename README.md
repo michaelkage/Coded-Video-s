@@ -143,7 +143,7 @@ The Pages pipeline now installs Blender and renders eight 3-second 3D shot plate
 
 The CI workflow uses Blender headless EEVEE Next at 960×540/24 fps for source plates, then the existing Rust pipeline produces the final 1920×1080/60 MP4. Eight plates are cached between matching scene builds. Run scripts/blender-cinematic.py locally with Blender 4.x and FFmpeg; scripts/apply-3d-plates.py validates clips with ffprobe before binding. Camera metadata is published as data/cinematic-camera-manifest.json.
 
-Run the 23 offline media-pipeline regression checks with:
+Run the 24 offline media-pipeline regression checks with:
 
     python3 -m unittest discover -s tests -p 'test_*.py' -v
 
