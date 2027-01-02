@@ -119,6 +119,15 @@ pub fn mix_cinematic_soundscape(voice:&Path,bed:&Path,output:&Path)->Result<()> 
     let status=Command::new("ffmpeg").args(["-y","-i"]).arg(voice).arg("-i").arg(bed).args(["-filter_complex",filter,"-map","[out]","-ar","48000","-ac","2","-c:a","pcm_s16le"]).arg(output).status().context("FFmpeg is required for cinematic sound mixing and voice ducking")?;
     anyhow::ensure!(status.success(),"cinematic soundscape mix failed: {status}");Ok(())
 }
+
+pub fn mix_cinematic_soundscape_with_shots(voice:&Path,bed:&Path,cues:&Path,output:&Path)->Result<()> {
+    let filter="[1:a]volume=0.52[bed];[2:a]volume=0.82[cues];[bed][cues]amix=inputs=2:duration=longest:dropout_transition=0[fx];[fx][0:a]sidechaincompress=threshold=0.025:ratio=8:attack=18:release=280[ducked];[0:a]volume=1.0[voice];[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0,alimiter=limit=0.96[out]";
+    let status=Command::new("ffmpeg").args(["-y","-i"]).arg(voice).arg("-i").arg(bed).arg("-i").arg(cues)
+        .args(["-filter_complex",filter,"-map","[out]","-ar","48000","-ac","2","-c:a","pcm_s16le"]).arg(output)
+        .status().context("FFmpeg is required for shot-synchronous sound design and voice ducking")?;
+    anyhow::ensure!(status.success(),"shot-synchronous sound mix failed: {status}");Ok(())
+}
+
 pub fn mix_audio_layers(voice: &Path, sfx: &Path, output: &Path) -> Result<()> {
     let status = Command::new("ffmpeg").args(["-y","-i"]).arg(voice).arg("-i").arg(sfx)
         .args(["-filter_complex","[0:a]volume=1.0[a0];[1:a]volume=0.28[a1];[a0][a1]amix=inputs=2:duration=longest:dropout_transition=1","-c:a","libmp3lame","-q:a","2"])

@@ -60,6 +60,12 @@ jobs:
           test -n "$prompt"
           echo "Directing a fresh eight-shot story from the selected prompt."
           cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$prompt" --output scenes/forged-in-code/generated-scene.json
+      - name: Generate scene-specific AI visuals (with licensed-footage fallback)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
+        run: python3 scripts/generate-ai-visuals.py scenes/forged-in-code/generated-scene.json
       - name: Restore optional ElevenLabs media cache
         uses: actions/cache@v4
         with:
@@ -81,6 +87,8 @@ jobs:
           cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
+          ffmpeg -hide_banner -loglevel error -y -i docs/renders/forged-in-code.mp4 -vf "fps=1/3,scale=480:270:force_original_aspect_ratio=increase,crop=480:270,tile=4x2" -frames:v 1 -q:v 2 docs/renders/forged-in-code-storyboard.jpg
+          test -s docs/renders/forged-in-code-storyboard.jpg
           python3 - <<'PY'
           import json, subprocess
           media = "docs/renders/forged-in-code.mp4"
@@ -123,9 +131,9 @@ jobs:
               shutil.copy2(source, target)
               shot["asset_url"] = relative.as_posix()
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[]),"shots":scene.get("shots",[]),"story":scene.get("story",{})}], "renders": renders}
+          data = {"version": 1, "storyboard_url":"renders/forged-in-code-storyboard.jpg", "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[]),"shots":scene.get("shots",[]),"story":scene.get("story",{})}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
-          for value in [data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
+          for value in [data["storyboard_url"], data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
               if not (root / value).is_file(): raise SystemExit("Missing published asset: " + value)
           print("Player manifest and all referenced files verified.")
           PY
@@ -160,7 +168,7 @@ jobs:
           base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
           data = json.load(open(path))
           scene = data["scenes"][0]
-          urls = [scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")] + [shot["asset_url"] for shot in scene.get("shots", []) if shot.get("asset_url")]
+          urls = [data["storyboard_url"], scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")] + [shot["asset_url"] for shot in scene.get("shots", []) if shot.get("asset_url")]
           for item in urls:
               with urllib.request.urlopen(base + item) as response:
                   if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")

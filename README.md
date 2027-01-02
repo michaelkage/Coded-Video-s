@@ -4,15 +4,15 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- Prompt-directed cinematic trailer pipeline with explicit beginning/conflict/climax/payoff beats, an OpenAI-compatible story provider with deterministic local fallback, eight-shot asset selection, speed ramps, impact frames, match cuts, whip/glitch/flash/dip-black transitions, stronger camera moves and timed titles.
+- Prompt-directed cinematic trailer pipeline with explicit beginning/conflict/climax/payoff beats, an OpenAI-compatible story provider with deterministic local fallback, optional per-shot AI image generation with licensed-footage fallback, eight-shot asset selection, aggressive speed ramps, impact frames, match cuts, whip/glitch/flash/dip-black transitions, stronger camera moves and timed titles.
 - Blood scalar visual-response kernel with a WebAssembly build.
 - Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles and depth haze), story-shot sequencing with still-image and real video clip sources, frame-synchronous FFmpeg video decoding, cinematic crop-to-fill and Ken Burns camera motion, hard cuts, crossfades, whip wipes, glitch cuts, flash cuts and dip-to-black transitions, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles, audio-directed shot transitions and pacing, beat/voice-reactive intensity, caption drawing, optional FFmpeg motion blur, and strict H.264 MP4/audio muxing.
 - Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. Native rendering reuses spatial data and decoded assets, profiles each render pass, and renders rows in parallel across hardware-detected Rayon workers, reuses frame buffers, spatial maps and decoded assets, and lets FFmpeg select encoder threads automatically; measured throughput is recorded per CI render.
-- Local WAV and HTTP(S) audio import, optional ElevenLabs timestamped TTS/SFX with automatic fallback, plus deterministic cinematic ambience, transition risers, whooshes and impacts mixed under narration with sidechain ducking.
+- Local WAV and HTTP(S) audio import, optional ElevenLabs timestamped TTS/SFX with automatic fallback, plus deterministic cinematic ambience and a separate shot-synchronous effects track: every cut receives its own whoosh, impact shots receive low hits and bright transients, and the effects bus is ducked under narration.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
 - Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, WebM recording, layer timeline/editor, live opacity/timing/transition controls, preview resolution, motion blur and export bitrate settings. A bounded eight-frame cache speeds up repeated timeline scrubbing.
-- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 1,440-frame story-driven starter film, and verifies frame count, duration, and AAC audio before deployment.
+- CI for Rust native/WASM builds and Blood compilation; Pages workflow builds the artifacts, renders the 1,440-frame story-driven starter film, creates a 4×2 storyboard contact sheet from the actual MP4, and verifies frame count, duration, AAC audio and the published storyboard before deployment.
 
 ## Requirements
 
@@ -127,3 +127,11 @@ The visual asset fetch step also queries Wikimedia Commons for additional CC0, C
 
 
 For a hosted prompt-driven render, open **Actions → Build and deploy media preview → Run workflow** and enter a story prompt. Add `OPENAI_API_KEY` under repository Actions secrets to use the external story model; without it, the local story director automatically creates the four-act/eight-shot fallback. The optional `OPENAI_BASE_URL` and `OPENAI_MODEL` repository variables support compatible endpoints.
+
+## AI visuals, shot sound and visual proof
+
+The hosted build attempts one scene-specific still for each of the eight story beats through the OpenAI-compatible Images API (`gpt-image-1` by default). It uses `OPENAI_API_KEY`, optional `OPENAI_BASE_URL`, and optional `OPENAI_IMAGE_MODEL`. Generated PNGs are cached by prompt/model hash. If credentials are absent, quota is exhausted, the provider times out, or the endpoint returns an unsupported response, the scene keeps its already selected licensed footage and procedural visuals; the build continues. AI image generation is optional and may incur provider charges when enabled.
+
+The native renderer creates a separate sound-effects track from the actual shot timeline. It places a short stereo whoosh before each cut and adds a low hit plus a bright transient at impact shots. This track is mixed with the cinematic bed and ducked beneath narration, so sound events follow the edit rather than playing as an unrelated loop.
+
+After MP4 rendering, CI extracts eight evenly spaced frames into a 4×2 contact sheet at `docs/renders/forged-in-code-storyboard.jpg`. The manifest exposes it as `storyboard_url`. This is generated from the encoded output—not the editor preview—so it provides a quick visual check of what was actually rendered. View it at [the published storyboard](https://michaelkage.github.io/Coded-Video-s/renders/forged-in-code-storyboard.jpg).

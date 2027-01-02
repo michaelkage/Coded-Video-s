@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use rustfft::{num_complex::Complex, FftPlanner};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path};
+use crate::scene::Shot;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AudioEnvelope {
@@ -154,6 +155,44 @@ pub fn generate_cinematic_bed(path:&Path,duration:f32,sample_rate:u32,impact_tim
       let tension_break=if t>=duration*0.39&&t<duration*0.46{0.0}else{1.0};
       let sample=((drone+pulse+sweep+impact+whoosh+noise*0.003)*tension_break).clamp(-0.92,0.92);writer.write_sample((sample*0.98*i16::MAX as f32)as i16)?;writer.write_sample((sample*(0.94+0.04*(t*0.17).sin())*i16::MAX as f32)as i16)?;
     }writer.finalize()?;Ok(())
+}
+
+
+pub fn generate_shot_cues(path:&Path,duration:f32,sample_rate:u32,shots:&[Shot])->Result<()> {
+    anyhow::ensure!(duration>0.0&&duration<=3600.0,"invalid shot-cue duration");
+    anyhow::ensure!((8000..=192000).contains(&sample_rate),"invalid shot-cue sample rate");
+    if let Some(parent)=path.parent(){fs::create_dir_all(parent)?;}
+    let spec=hound::WavSpec{channels:2,sample_rate,bits_per_sample:16,sample_format:hound::SampleFormat::Int};
+    let mut writer=hound::WavWriter::create(path,spec)?;
+    let total=(duration*sample_rate as f32) as usize;
+    let events:Vec<(f32,bool,f32)>=shots.iter().enumerate().map(|(i,s)|(s.start,s.impact_frame,if s.transition=="cut"{0.35}else{0.48+((i%3)as f32)*0.06})).collect();
+    let mut noise_state=0x6d2b79f5u32;
+    for i in 0..total {
+        let t=i as f32/sample_rate as f32;
+        noise_state^=noise_state<<13;noise_state^=noise_state>>17;noise_state^=noise_state<<5;
+        let noise=(noise_state as f32/u32::MAX as f32)*2.0-1.0;
+        let mut left=0.0f32;let mut right=0.0f32;
+        for (index,(at,impact,lead)) in events.iter().enumerate() {
+            let age=t-*at;let pre=t-(*at-*lead);
+            if (0.0..=*lead).contains(&pre) {
+                let p=pre/lead.max(0.001);
+                let env=(p*std::f32::consts::PI).sin().max(0.0)*(-p*1.15).exp()*0.13;
+                let sweep=(std::f32::consts::TAU*(105.0+1250.0*p)*pre).sin()*0.62+noise*0.38;
+                let whoosh=sweep*env;
+                left+=whoosh*(0.76+0.24*(index as f32*0.71).sin());
+                right+=whoosh*(0.76+0.24*(index as f32*0.71).cos());
+            }
+            if *impact&&(0.0..=0.58).contains(&age) {
+                let low=(-age*7.2).exp()*(std::f32::consts::TAU*48.0*age).sin()*0.28;
+                let crack=(-age*29.0).exp()*(std::f32::consts::TAU*(980.0+index as f32*93.0)*age).sin()*0.15;
+                let tail=noise*(-age*13.0).exp()*0.055;
+                let hit=low+crack+tail;left+=hit*0.94;right+=hit*0.88;
+            }
+        }
+        writer.write_sample((left.clamp(-0.92,0.92)*i16::MAX as f32)as i16)?;
+        writer.write_sample((right.clamp(-0.92,0.92)*i16::MAX as f32)as i16)?;
+    }
+    writer.finalize()?;Ok(())
 }
 
 #[cfg(not(target_arch = "wasm32"))]

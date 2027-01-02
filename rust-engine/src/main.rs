@@ -46,7 +46,10 @@ fn main()->Result<()>{
             let bed_path=wav_path.with_extension("cinematic-bed.wav");let mixed_path=wav_path.with_extension("cinematic-mix.wav");
             let impact_times:Vec<f32>=s.shots.iter().filter(|shot|shot.impact_frame).map(|shot|shot.start).collect();
             audio::generate_cinematic_bed(&bed_path,s.duration_seconds,48000,&impact_times)?;
-            audio_ingest::mix_cinematic_soundscape(&wav_path,&bed_path,&mixed_path)?;fs::rename(&mixed_path,&wav_path)?;
+            let shot_cues_path=wav_path.with_extension("shot-cues.wav");
+            audio::generate_shot_cues(&shot_cues_path,s.duration_seconds,48000,&s.shots)?;
+            audio_ingest::mix_cinematic_soundscape_with_shots(&wav_path,&bed_path,&shot_cues_path,&mixed_path)?;
+            fs::rename(&mixed_path,&wav_path)?;
             let padded_path=wav_path.with_extension("padded.wav");
             let pad_status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&wav_path).args(["-af","apad","-ar","48000","-ac","2","-c:a","pcm_s16le","-t"]).arg(s.duration_seconds.to_string()).arg(&padded_path).status().context("FFmpeg is required to pad audio to the scene duration")?;
             anyhow::ensure!(pad_status.success(), "audio duration normalization failed: {pad_status}");
