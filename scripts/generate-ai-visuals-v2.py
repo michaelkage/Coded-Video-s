@@ -40,7 +40,7 @@ def generate(prompt,out,ref=None):
    try:q=fn(prompt,tmp,ref);tmp.replace(out);print(out.name,"via",q);return q
    except Exception as e:tmp.unlink(missing_ok=True);print(name,"fallback:",type(e).__name__,e);time.sleep(.5)
  print("No provider succeeded; retain footage/3D plate for",out.name)
-s0=s.get("story",{});c=s.get("continuity",{});story=str(s0.get("prompt",""))[:12000];character=str(c.get("character_description",""))[:3000];location=str(c.get("location_description",""))[:3000]
+s0=s.get("story",{});c=s.get("continuity",{});story=str(s0.get("prompt",""))[:12000];character=str(c.get("character_description",s0.get("character_description","")))[:3000];location=str(c.get("location_description",s0.get("location_description","")))[:3000]
 if not any(os.getenv(k,"").strip() for k in ("OPENAI_API_KEY","STABILITY_API_KEY")):print("No AI image credentials; licensed footage and procedural 3D remain active.");raise SystemExit(0)
 cr=r/"character-master.png";lr=r/"location-master.png"
 if character and not valid(cr):generate("One canonical character, head portrait and full body, gray neutral background, flat light, single identity, no text. "+character,cr)
