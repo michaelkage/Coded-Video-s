@@ -127,7 +127,7 @@ def render(i,title,mode,shot,data):
  bpy.ops.object.camera_add(location=loc);cam=bpy.context.object;cam.data.lens=lens;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=(Vector(target)-cam.location).length;cam.data.dof.aperture_fstop=2.8 if i in (1,6) else 4;cam.rotation_euler=(Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler();s.camera=cam;base=cam.rotation_euler.copy()
  for f in (1,N):
   t=(f-1)/(N-1);cam.location=Vector(loc)+Vector((-8*t,4*sin(t*pi),2.5*sin(t*pi*.8)));cam.rotation_euler=base;cam.keyframe_insert(data_path="location",frame=f);cam.keyframe_insert(data_path="rotation_euler",frame=f)
- s.frame_set(1);s.render.filepath=os.path.join(OUT,f"cv3d-{i:02d}-")
+ s.frame_set(1);s.render.filepath=os.path.join(out,f"cv3d-{i:02d}-")
  if s.rigidbody_world:s.rigidbody_world.point_cache.frame_start=1;s.rigidbody_world.point_cache.frame_end=N
  bpy.ops.render.render(animation=True);prefix=os.path.join(OUT,f"cv3d-{i:02d}-")
  subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-framerate",str(FPS),"-start_number","1","-i",prefix+"%04d.png","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",os.path.join(OUT,f"cv3d-shot-{i:02d}.mp4")],check=True)
