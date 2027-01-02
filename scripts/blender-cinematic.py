@@ -59,10 +59,17 @@ def city():
   box("Avenue",(i*13,0,.01),(5,100,.04),steel);box("Cross street",(0,i*13,.02),(100,5,.04),steel)
   for y in range(-45,46,7):box("Lane marking",(i*13,y,.05),(.12,2,.02),gold)
  n=0
- for x in range(-2,3):
-  for y in range(-2,3):
+ for x in range(-1,2):
+  for y in range(-1,2):
    if x==0 and y==0:continue
    building(x*13+random.uniform(-1,1),y*13+random.uniform(-1,1),random.uniform(6,9),random.uniform(6,9),random.uniform(10,34),n,n%7==2);n+=1
+ # Distant skyline towers stay lightweight behind the detailed foreground blocks.
+ for gx in (-2,2):
+  for gy in range(-2,3):
+   h=random.uniform(24,48);box("Distant skyline tower",(gx*13,gy*13,h/2),(random.uniform(7,10),random.uniform(7,10),h),steel,.08)
+ for gy in (-2,2):
+  for gx in (-1,0,1):
+   h=random.uniform(18,36);box("Distant skyline tower",(gx*13,gy*13,h/2),(random.uniform(7,10),random.uniform(7,10),h),concrete,.08)
  for y in (-18,18):
   box("Elevated transit deck",(0,y,5),(96,2.4,.55),concrete,.12)
   for x in range(-44,45,8):box("Transit pier",(x,y,2.4),(.65,.75,4.8),steel,.06)
