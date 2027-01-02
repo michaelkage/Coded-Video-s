@@ -4,11 +4,11 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 
 ## Implemented
 
-- A 24-second, nine-shot cinematic trailer for Rust & Blood: Forged in Code, structured as hook → reveal → escalation → drop → transformation → payoff. It uses direct-to-viewer opening copy, rapid hard cuts, whip/glitch/flash transitions, a deliberate breathing crossfade, dip-to-black ending, moving footage, camera moves and timed title overlays.
+- Prompt-directed cinematic trailer pipeline with explicit beginning/conflict/climax/payoff beats, an OpenAI-compatible story provider with deterministic local fallback, eight-shot asset selection, speed ramps, impact frames, match cuts, whip/glitch/flash/dip-black transitions, stronger camera moves and timed titles.
 - Blood scalar visual-response kernel with a WebAssembly build.
 - Rust scene validation, procedural WAV fallback, WAV FFT analysis with adaptive spectral-flux beat detection, RMS and speech-activity envelopes, deterministic RGBA rendering, multi-layer compositing (orb, bars, grid, vignette, text, PNG/JPEG image, waveform, particles and depth haze), story-shot sequencing with still-image and real video clip sources, frame-synchronous FFmpeg video decoding, cinematic crop-to-fill and Ken Burns camera motion, hard cuts, crossfades, whip wipes, glitch cuts, flash cuts and dip-to-black transitions, image color effects, drift/orbit/burst/spiral/rain/fountain/vortex particles, audio-directed shot transitions and pacing, beat/voice-reactive intensity, caption drawing, optional FFmpeg motion blur, and strict H.264 MP4/audio muxing.
 - Render-pass profiling reports base-render, compositor, caption and FFmpeg-pipe costs per frame; the compositor reuses spatial data, avoids redundant glow-map memory, caches waveform trigonometry per column, and avoids parallel scheduling for small layer regions. Native rendering reuses spatial data and decoded assets, profiles each render pass, and renders rows in parallel across hardware-detected Rayon workers, reuses frame buffers, spatial maps and decoded assets, and lets FFmpeg select encoder threads automatically; measured throughput is recorded per CI render.
-- Local WAV and HTTP(S) audio import, plus optional ElevenLabs timestamped TTS and sound-effect generation with automatic local audio fallback.
+- Local WAV and HTTP(S) audio import, optional ElevenLabs timestamped TTS/SFX with automatic fallback, plus deterministic cinematic ambience, transition risers, whooshes and impacts mixed under narration with sidechain ducking.
 - Character alignment from ElevenLabs is grouped into timed word captions; Whisper.cpp CLI can transcribe imported audio into timed SRT-derived captions.
 - Rust WebAssembly frame bindings and Blood pulse kernel integration in the browser.
 - Static GitHub Pages player with live/MP4 picker, transport controls, local audio input, Web Audio analysis, captions toggle, volume, WebM recording, layer timeline/editor, live opacity/timing/transition controls, preview resolution, motion blur and export bitrate settings. A bounded eight-frame cache speeds up repeated timeline scrubbing.
@@ -108,3 +108,16 @@ Fetch the sample film's source imagery before running a local render:
 bash scripts/fetch-story-assets.sh
 cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output out/forged-in-code.mp4
 ```
+
+
+## Story director and cinematic finishing
+
+Generate a new eight-shot story from a prompt:
+
+```sh
+OPENAI_API_KEY=... cargo run --release --manifest-path rust-engine/Cargo.toml -- story "A city that runs on memories" --output scenes/generated-story/scene.json
+```
+
+The story director requests a structured beginning, conflict, climax and payoff from an OpenAI-compatible chat-completions provider when `OPENAI_API_KEY` is present. Configure `OPENAI_BASE_URL` and `OPENAI_MODEL` for compatible providers. Without credentials or when the provider fails, a local deterministic story director still creates a complete eight-shot narrative, voiceover, shot purposes and overlays. It selects from the licensed local image/video catalog using shot-purpose tags and avoids repetitive adjacent assets where possible.
+
+The native renderer preserves the full transition enum, including flash, glitch, whip, dip-to-black and match-cut composition punches. Shot footage supports smooth speed ramps; stills receive stronger push/pan camera movement; impact frames are composited into the actual MP4. Every render builds an original procedural sound-design bed with mechanical ambience, risers, whooshes and impacts. FFmpeg sidechain compression ducks the bed under narration and limits the final mix. This local sound layer does not consume ElevenLabs quota.

@@ -146,6 +146,15 @@ pub fn analyze_wav(path: &Path, fps: u32) -> Result<AudioEnvelope> {
     Ok(out)
 }
 
+pub fn generate_cinematic_bed(path:&Path,duration:f32,sample_rate:u32,impact_times:&[f32])->Result<()> {
+    anyhow::ensure!(duration>0.0&&duration<=3600.0,"invalid sound-bed duration");anyhow::ensure!((8000..=192000).contains(&sample_rate),"invalid sound-bed sample rate");
+    if let Some(parent)=path.parent(){fs::create_dir_all(parent)?;}let spec=hound::WavSpec{channels:2,sample_rate,bits_per_sample:16,sample_format:hound::SampleFormat::Int};let mut writer=hound::WavWriter::create(path,spec)?;let total=(duration*sample_rate as f32) as usize;let mut state=0x9e3779b9u32;
+    for i in 0..total{let t=i as f32/sample_rate as f32;state^=state<<13;state^=state>>17;state^=state<<5;let noise=(state as f32/u32::MAX as f32)*2.0-1.0;let drone=((std::f32::consts::TAU*42.0*t).sin()*0.62+(std::f32::consts::TAU*55.0*t).sin()*0.38)*0.045;let pulse=(std::f32::consts::TAU*1.2*t).sin().max(0.0).powi(8)*0.025;let mut sweep=0.0;let mut impact=0.0;let mut whoosh=0.0;
+      for(index,at)in impact_times.iter().enumerate(){let lead=t-(*at-0.72);if(0.0..=0.72).contains(&lead){let p=lead/0.72;let env=p*p*(1.0-p)*0.12;sweep+=((std::f32::consts::TAU*(95.0+520.0*p)*lead).sin()*0.55+noise*0.45)*env;}let age=t-*at;if(0.0..=0.62).contains(&age){let decay=(-age*8.5).exp();impact+=(std::f32::consts::TAU*(47.0+index as f32*3.0)*age).sin()*decay*0.30+(std::f32::consts::TAU*(1250.0+index as f32*71.0)*age).sin()*(-age*24.0).exp()*0.11+noise*(-age*17.0).exp()*0.10;}let wa=t-(*at-0.16);if(0.0..=0.32).contains(&wa){whoosh+=noise*(wa/0.32).sin().max(0.0)*(-wa*3.0).exp()*0.09;}}
+      let sample=(drone+pulse+sweep+impact+whoosh+noise*0.003).clamp(-0.92,0.92);writer.write_sample((sample*0.98*i16::MAX as f32)as i16)?;writer.write_sample((sample*(0.94+0.04*(t*0.17).sin())*i16::MAX as f32)as i16)?;
+    }writer.finalize()?;Ok(())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub fn download_audio(url:&str,destination:&Path)->Result<()> {
     if !(url.starts_with("https://")||url.starts_with("http://")) { anyhow::bail!("audio URL must use HTTP(S)"); }
@@ -157,6 +166,8 @@ pub fn download_audio(url:&str,destination:&Path)->Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cinematic_bed_is_valid_and_contains_audio(){let path=std::env::temp_dir().join(format!("coded-video-bed-{}.wav",std::process::id()));generate_cinematic_bed(&path,1.0,48000,&[0.2,0.65]).unwrap();let mut reader=hound::WavReader::open(&path).unwrap();assert_eq!(reader.spec().sample_rate,48000);assert_eq!(reader.duration(),48000);assert!(reader.samples::<i16>().take(1000).any(|v|v.unwrap()!=0));let _=fs::remove_file(path);}
     #[test]
     fn analysis_returns_aligned_finite_envelopes() {
         let path=std::env::temp_dir().join(format!("coded-video-audio-test-{}.wav",std::process::id()));

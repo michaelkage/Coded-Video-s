@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use clap::{Parser,Subcommand};
 use std::{fs,path::PathBuf,process::Command};
-use coded_video_engine::{audio,audio_ingest,captions,render,scene::{self,Scene}};
+use coded_video_engine::{audio,audio_ingest,captions,render,scene::{self,Scene},story};
 
 #[derive(Parser)]
 #[command(name="coded-video",about="Audio-reactive video renderer")]
@@ -12,6 +12,7 @@ enum Commands{
     Analyze{audio:PathBuf,#[arg(long,default_value_t=60)]fps:u32,#[arg(long)]output:PathBuf},
     Transcribe{audio:PathBuf,#[arg(long)]output:PathBuf},
     Render{scene:PathBuf,#[arg(long)]output:PathBuf},
+    Story{prompt:String,#[arg(long,default_value="scenes/forged-in-code/scene.json")]base:PathBuf,#[arg(long)]output:PathBuf},
     ParityProbe{#[arg(long)]output:PathBuf},
 }
 fn main()->Result<()>{
@@ -19,6 +20,7 @@ fn main()->Result<()>{
         Commands::Validate{scene}=>{let s=Scene::load(scene)?;println!("{}: {} frames at {} fps",s.title,s.frame_count(),s.fps);}
         Commands::Analyze{audio:input,fps,output}=>{let e=audio::analyze_wav(&input,fps)?;if let Some(p)=output.parent(){fs::create_dir_all(p)?;}fs::write(&output,serde_json::to_vec_pretty(&e)?)?;println!("wrote {}",output.display());}
         Commands::Transcribe{audio:input,output}=>{audio_ingest::transcribe_whisper(&input,&output)?;println!("wrote {}",output.display());}
+        Commands::Story{prompt,base,output}=>{let mut s=Scene::load(&base)?;let used_ai=story::direct_scene(&mut s,&prompt)?;if let Some(parent)=output.parent(){fs::create_dir_all(parent)?;}fs::write(&output,serde_json::to_vec_pretty(&s)?)?;println!("{} story director wrote {} ({} shots)",if used_ai{"AI"}else{"local fallback"},output.display(),s.shots.len());}
         Commands::ParityProbe{output}=>{
             let layers=[4.0,0.0,2.0,0.8,0.3,0.3,238.0,116.0,24.0,0.08,0.12,0.84,0.32,0.7,0.0,0.0,12.0,7.0,0.65, 6.0,0.0,2.0,0.65,0.2,0.2,70.0,165.0,190.0,0.05,0.35,0.9,0.3,0.8,32.0,0.0,0.0,0.0,0.8, 5.0,0.0,2.0,0.85,0.2,0.2,255.0,255.0,255.0,0.7,0.1,0.2,0.25,0.0,0.0,0.0,0.0,0.0];
             let image=[30u8,200,255,255];let image_meta=[0u32,0,0,0,0,0,0,1,1];
@@ -41,6 +43,10 @@ fn main()->Result<()>{
                 }
                 _=>unreachable!()
             }
+            let bed_path=wav_path.with_extension("cinematic-bed.wav");let mixed_path=wav_path.with_extension("cinematic-mix.wav");
+            let impact_times:Vec<f32>=s.shots.iter().filter(|shot|shot.impact_frame).map(|shot|shot.start).collect();
+            audio::generate_cinematic_bed(&bed_path,s.duration_seconds,48000,&impact_times)?;
+            audio_ingest::mix_cinematic_soundscape(&wav_path,&bed_path,&mixed_path)?;fs::rename(&mixed_path,&wav_path)?;
             let padded_path=wav_path.with_extension("padded.wav");
             let pad_status=Command::new("ffmpeg").arg("-y").arg("-i").arg(&wav_path).args(["-af","apad","-ar","48000","-ac","2","-c:a","pcm_s16le","-t"]).arg(s.duration_seconds.to_string()).arg(&padded_path).status().context("FFmpeg is required to pad audio to the scene duration")?;
             anyhow::ensure!(pad_status.success(), "audio duration normalization failed: {pad_status}");

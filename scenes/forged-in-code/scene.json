@@ -160,7 +160,12 @@
   "motion_blur": 0.12,
   "story": {
     "logline": "A viewer mistakes generated imagery for footage. The camera is revealed to be absent; a signal wakes a machine, pressure becomes rhythm, and code becomes cinema.",
-    "hook": "YOU THINK THIS IS FOOTAGE?"
+    "hook": "YOU THINK THIS IS FOOTAGE?",
+    "beginning": "A signal flickers inside a machine that should be silent.",
+    "conflict": "The signal spreads, and the system begins to fracture under rising pressure.",
+    "climax": "The machine detonates into motion: sparks, light and sound collide.",
+    "payoff": "The chaos resolves into a new visual language. Code has become cinema.",
+    "prompt": "A machine wakes up and turns raw code into cinema."
   },
   "shots": [
     {
@@ -174,7 +179,9 @@
       "transition_seconds": 0.12,
       "camera_motion": 0.96,
       "overlay_text": "YOU THINK THIS IS FOOTAGE?",
-      "hook": true
+      "hook": true,
+      "speed_ramp": 0,
+      "impact_frame": true
     },
     {
       "id": "no-camera",
@@ -189,7 +196,9 @@
       "overlay_text": "NO CAMERA. NO SET.",
       "media_type": "video",
       "source_offset": 0,
-      "playback_rate": 1
+      "playback_rate": 1,
+      "speed_ramp": 0.42,
+      "impact_frame": false
     },
     {
       "id": "the-signal",
@@ -204,7 +213,9 @@
       "overlay_text": "JUST A SIGNAL.",
       "media_type": "video",
       "source_offset": 0,
-      "playback_rate": 1
+      "playback_rate": 1,
+      "speed_ramp": 0.42,
+      "impact_frame": false
     },
     {
       "id": "awakening",
@@ -219,7 +230,9 @@
       "overlay_text": "A MACHINE WAKES.",
       "media_type": "video",
       "source_offset": 0.35,
-      "playback_rate": 1
+      "playback_rate": 1,
+      "speed_ramp": 0.42,
+      "impact_frame": true
     },
     {
       "id": "pressure",
@@ -228,10 +241,12 @@
       "asset": "assets/molten-metal.jpg",
       "start": 9.05,
       "end": 11.65,
-      "transition": "cut",
+      "transition": "match_cut",
       "transition_seconds": 0,
       "camera_motion": 0.92,
-      "overlay_text": "PRESSURE BUILDS."
+      "overlay_text": "PRESSURE BUILDS.",
+      "speed_ramp": 0,
+      "impact_frame": false
     },
     {
       "id": "the-drop",
@@ -243,7 +258,9 @@
       "transition": "whip",
       "transition_seconds": 0.12,
       "camera_motion": 1,
-      "overlay_text": "NOISE BECOMES RHYTHM."
+      "overlay_text": "NOISE BECOMES RHYTHM.",
+      "speed_ramp": 0,
+      "impact_frame": true
     },
     {
       "id": "the-pattern",
@@ -255,7 +272,9 @@
       "transition": "glitch",
       "transition_seconds": 0.14,
       "camera_motion": 0.9,
-      "overlay_text": "EVERY CUT HAS A PURPOSE."
+      "overlay_text": "EVERY CUT HAS A PURPOSE.",
+      "speed_ramp": 0,
+      "impact_frame": false
     },
     {
       "id": "the-reveal",
@@ -270,7 +289,9 @@
       "overlay_text": "RAW CODE. REAL CINEMA.",
       "media_type": "video",
       "source_offset": 12,
-      "playback_rate": 1
+      "playback_rate": 1,
+      "speed_ramp": 0.42,
+      "impact_frame": true
     },
     {
       "id": "the-film",
@@ -282,7 +303,9 @@
       "transition": "dip_black",
       "transition_seconds": 0.42,
       "camera_motion": 0.82,
-      "overlay_text": "THIS ISN'T A DEMO. IT'S A FILM."
+      "overlay_text": "THIS ISN'T A DEMO. IT'S A FILM.",
+      "speed_ramp": 0,
+      "impact_frame": false
     }
   ]
 }

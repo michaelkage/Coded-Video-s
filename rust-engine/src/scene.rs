@@ -23,9 +23,14 @@ pub struct Scene {
 pub struct StoryConfig {
     #[serde(default)] pub logline: String,
     #[serde(default)] pub hook: String,
+    #[serde(default)] pub beginning: String,
+    #[serde(default)] pub conflict: String,
+    #[serde(default)] pub climax: String,
+    #[serde(default)] pub payoff: String,
+    #[serde(default)] pub prompt: String,
 }
 impl Default for StoryConfig {
-    fn default() -> Self { Self { logline: String::new(), hook: String::new() } }
+    fn default() -> Self { Self { logline: String::new(), hook: String::new(), beginning: String::new(), conflict: String::new(), climax: String::new(), payoff: String::new(), prompt: String::new() } }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,6 +49,8 @@ pub struct Shot {
     #[serde(default = "default_shot_motion")] pub camera_motion: f32,
     #[serde(default)] pub overlay_text: String,
     #[serde(default)] pub hook: bool,
+    #[serde(default)] pub speed_ramp: f32,
+    #[serde(default)] pub impact_frame: bool,
 }
 fn default_shot_transition_seconds() -> f32 { 0.28 }
 fn default_shot_motion() -> f32 { 0.55 }
@@ -64,6 +71,7 @@ pub struct VisualLayer {
     #[serde(default = "default_media_type")] pub media_type: String,
     #[serde(default)] pub source_offset: f32,
     #[serde(default = "default_playback_rate")] pub playback_rate: f32,
+    #[serde(default)] pub speed_ramp: f32,
     #[serde(default = "default_x")] pub x: f32,
     #[serde(default = "default_y")] pub y: f32,
     #[serde(default = "default_size")] pub layer_width: f32,
@@ -116,7 +124,7 @@ impl Scene {
         if !(1..=120).contains(&self.fps) { bail!("fps must be between 1 and 120"); }
         if !["local", "url", "elevenlabs", "procedural"].contains(&self.audio.source.as_str()) { bail!("unsupported audio source"); }
         for layer in &self.layers {
-            if !["orb", "bars", "grid", "vignette", "text", "image", "waveform", "particles", "depth"].contains(&layer.kind.as_str()) { bail!("unsupported visual layer: {}", layer.kind); }
+            if !["orb", "bars", "grid", "vignette", "text", "image", "waveform", "particles", "depth", "impact"].contains(&layer.kind.as_str()) { bail!("unsupported visual layer: {}", layer.kind); }
             if !layer.start.is_finite() || !layer.end.is_finite() || layer.start < 0.0 || layer.end <= layer.start || layer.end > self.duration_seconds { bail!("visual layer timing is outside the scene"); }
             if !layer.opacity.is_finite() || !(0.0..=1.0).contains(&layer.opacity) { bail!("visual layer opacity must be within 0..=1"); }
             if !layer.fade_in.is_finite() || !layer.fade_out.is_finite() || layer.fade_in < 0.0 || layer.fade_out < 0.0 || layer.fade_in + layer.fade_out > layer.end - layer.start { bail!("visual layer transitions exceed its duration"); }
@@ -126,8 +134,9 @@ impl Scene {
             if !["image", "video"].contains(&layer.media_type.as_str()) { bail!("unsupported image-layer media type: {}", layer.media_type); }
             if !layer.source_offset.is_finite() || layer.source_offset < 0.0 { bail!("image-layer source_offset must be non-negative"); }
             if !layer.playback_rate.is_finite() || !(0.25..=2.0).contains(&layer.playback_rate) { bail!("image-layer playback_rate must be within 0.25..=2"); }
+            if !layer.speed_ramp.is_finite() || !(0.0..=0.85).contains(&layer.speed_ramp) { bail!("image-layer speed_ramp must be within 0..=0.85"); }
             if layer.particle_count > 512 { bail!("particle layers are limited to 512 particles"); }
-            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
+            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black", "match_cut"].contains(&layer.transition.as_str()) { bail!("unsupported transition style: {}", layer.transition); }
             if !["none", "grayscale", "sepia", "invert", "duotone"].contains(&layer.image_effect.as_str()) { bail!("unsupported image effect: {}", layer.image_effect); }
             if !layer.effect_strength.is_finite() || !(0.0..=1.0).contains(&layer.effect_strength) { bail!("image effect strength must be within 0..=1"); }
             if !["drift", "orbit", "burst", "spiral", "rain", "fountain", "vortex"].contains(&layer.particle_behavior.as_str()) { bail!("unsupported particle behavior: {}", layer.particle_behavior); }
@@ -140,7 +149,8 @@ impl Scene {
             if !["image", "video"].contains(&shot.media_type.as_str()) { bail!("unsupported shot media type: {}", shot.media_type); }
             if !shot.source_offset.is_finite() || shot.source_offset < 0.0 { bail!("shot source_offset must be non-negative"); }
             if !shot.playback_rate.is_finite() || !(0.25..=2.0).contains(&shot.playback_rate) { bail!("shot playback_rate must be within 0.25..=2"); }
-            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black"].contains(&shot.transition.as_str()) { bail!("unsupported shot transition: {}", shot.transition); }
+            if !shot.speed_ramp.is_finite() || !(0.0..=0.85).contains(&shot.speed_ramp) { bail!("shot speed_ramp must be within 0..=0.85"); }
+            if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black", "match_cut"].contains(&shot.transition.as_str()) { bail!("unsupported shot transition: {}", shot.transition); }
         }
         if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }
         if self.audio.source != "url" && self.audio.path.trim().is_empty() { bail!("audio path is required for local, procedural, and ElevenLabs sources"); }
@@ -149,24 +159,30 @@ impl Scene {
         Ok(())
     }
     pub fn visual_layers(&self) -> Vec<VisualLayer> {
-        let mut out = Vec::with_capacity(self.layers.len() + self.shots.len() * 2 + 1);
+        let mut out = Vec::with_capacity(self.layers.len() + self.shots.len() * 3 + 1);
         for shot in &self.shots {
             let fade = if shot.transition == "cut" { 0.0 } else { shot.transition_seconds };
             out.push(VisualLayer {
                 kind: "image".into(), start: shot.start, end: shot.end, opacity: 1.0,
                 fade_in: fade, fade_out: fade, color: [255,255,255], text: String::new(),
-                asset: shot.asset.clone(), media_type: shot.media_type.clone(), source_offset: shot.source_offset, playback_rate: shot.playback_rate, x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
+                asset: shot.asset.clone(), media_type: shot.media_type.clone(), source_offset: shot.source_offset, playback_rate: shot.playback_rate, speed_ramp: shot.speed_ramp, x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
                 amplitude: shot.camera_motion, particle_count: 0, beat_reactive: 0.08,
                 transition: shot.transition.clone(), image_effect: "none".into(),
                 effect_strength: 1.0, particle_behavior: "drift".into(),
             });
+            if shot.impact_frame {
+                let impact_end=(shot.start+0.14).min(shot.end);
+                if impact_end>shot.start {
+                    out.push(VisualLayer {kind:"impact".into(),start:shot.start,end:impact_end,opacity:0.92,fade_in:0.0,fade_out:0.0,color:[255,255,255],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,speed_ramp:0.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.0,particle_count:0,beat_reactive:0.0,transition:"cut".into(),image_effect:"none".into(),effect_strength:1.0,particle_behavior:"drift".into()});
+                }
+            }
         }
         out.extend(self.layers.clone());
         if !self.story.hook.trim().is_empty() {
             out.push(VisualLayer {
                 kind: "text".into(), start: 0.08, end: 1.9, opacity: 1.0,
                 fade_in: 0.08, fade_out: 0.18, color: [255,244,224], text: self.story.hook.clone(),
-                asset: String::new(), media_type: "image".into(), source_offset: 0.0, playback_rate: 1.0, x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
+                asset: String::new(), media_type: "image".into(), source_offset: 0.0, playback_rate: 1.0, speed_ramp: 0.0, x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
                 amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
                 transition: "glitch".into(), image_effect: "none".into(),
                 effect_strength: 0.8, particle_behavior: "drift".into(),
@@ -179,7 +195,7 @@ impl Scene {
             out.push(VisualLayer {
                 kind: "text".into(), start, end, opacity: 0.98,
                 fade_in: 0.16, fade_out: 0.22, color: [250,244,232],
-                text: shot.overlay_text.clone(), asset: String::new(), media_type: "image".into(), source_offset: 0.0, playback_rate: 1.0,
+                text: shot.overlay_text.clone(), asset: String::new(), media_type: "image".into(), source_offset: 0.0, playback_rate: 1.0, speed_ramp: 0.0,
                 x: 0.07, y: 0.72, layer_width: 0.86, layer_height: 0.2,
                 amplitude: 0.0, particle_count: 0, beat_reactive: 0.0,
                 transition: "cinematic".into(), image_effect: "none".into(),
@@ -243,7 +259,7 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:0.5,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false},Shot{id:"shot-2".into(),title:"THE REVEAL".into(),purpose:"Let the narration breathe".into(),asset:"assets/reveal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.5,end:1.0,transition:"auto".into(),transition_seconds:0.3,camera_motion:0.5,overlay_text:"THE REVEAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,speed_ramp:0.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:0.5,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false},Shot{id:"shot-2".into(),title:"THE REVEAL".into(),purpose:"Let the narration breathe".into(),asset:"assets/reveal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.5,end:1.0,transition:"auto".into(),transition_seconds:0.3,camera_motion:0.5,overlay_text:"THE REVEAL".into(),hook:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into()},auto_director:true,motion_blur:0.0};
         let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:[vec![0.8;15],vec![0.0;15]].concat(),rms:vec![0.5;30],voice_activity:[vec![0.0;15],vec![0.6;15]].concat()};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");

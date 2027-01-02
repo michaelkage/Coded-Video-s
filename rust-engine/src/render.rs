@@ -75,7 +75,7 @@ pub fn render_composited_frame(time:f32,width:u32,height:u32,bass:f32,mid:f32,tr
 
 fn transition_progress(value:f32,style:u8)->f32 {
     let p=value.clamp(0.0,1.0);
-    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, 4=>p*p*(3.0-2.0*p), 5=>p, 6=>p, 7=>if p<0.25 {p*4.0}else{1.0}, 8=>1.0, 9=>p*p*(3.0-2.0*p), 10=>p, 11=>p*p*(3.0-2.0*p), _=>p }
+    match style { 1=>p*p*(3.0-2.0*p), 2=>1.0-(1.0-p).powi(3), 3=>if p<0.5 {4.0*p*p*p} else {1.0-(-2.0*p+2.0).powi(3)/2.0}, 4=>p*p*(3.0-2.0*p), 5=>p, 6=>p, 7=>if p<0.25 {p*4.0}else{1.0}, 8=>1.0, 9=>p*p*(3.0-2.0*p), 10=>p, 11=>p*p*(3.0-2.0*p), 12=>p*p*(3.0-2.0*p), _=>p }
 }
 fn blend_pixel(pixels:&mut[u8],index:usize,color:[f32;3],alpha:f32){
     let a=alpha;let inverse=1.0-a;
@@ -138,9 +138,14 @@ fn draw_image_layer(pixels:&mut[u8],w:usize,h:usize,layer:&[f32],image:&[u8],met
     let span=(layer[2]-layer[1]).max(0.001);let progress=((time-layer[1])/span).clamp(0.0,1.0);
     let motion=layer[13].clamp(0.0,1.0);let source_aspect=iw as f32/ih as f32;let target_aspect=dw as f32/dh as f32;
     let (base_w,base_h)=if source_aspect>target_aspect{(ih as f32*target_aspect,ih as f32)}else{(iw as f32,iw as f32/target_aspect)};
-    let zoom=1.0+motion*(0.035+0.055*progress);let crop_w=base_w/zoom;let crop_h=base_h/zoom;
-    let pan_x=(progress-0.5)*motion*base_w*0.12;let pan_y=(progress*std::f32::consts::PI).sin()*motion*base_h*0.045;
+    let match_punch=if style==12 {0.16*(1.0-transition_progress(progress,12))} else {0.0};
+    let zoom=1.0+motion*(0.075+0.145*progress)+match_punch;let crop_w=base_w/zoom;let crop_h=base_h/zoom;
+    let pan_x=(progress-0.5)*motion*base_w*0.22;let pan_y=(progress*std::f32::consts::PI).sin()*motion*base_h*0.085;
     let reveal=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
+    if style==7 && layer[4]>0.001 {
+        let flash=(1.0-((time-layer[1])/(layer[4]*0.7)).clamp(0.0,1.0)).powi(2)*0.72;
+        if flash>0.01 {for di in (0..pixels.len()).step_by(4){blend_pixel(pixels,di,[255.0,255.0,255.0],flash);}}
+    }
     if style==11 {
         let in_progress=if layer[4]>0.001{((time-layer[1])/layer[4]).clamp(0.0,1.0)}else{1.0};
         let out_progress=if layer[5]>0.001{((layer[2]-time)/layer[5]).clamp(0.0,1.0)}else{1.0};
@@ -212,6 +217,12 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let color=[layer[6].clamp(0.0,255.0),layer[7].clamp(0.0,255.0),layer[8].clamp(0.0,255.0)];
         if kind==4{let a=layer[15].max(0.0) as usize;let n=layer[16].max(0.0) as usize;let value=text.as_bytes().get(a..a.saturating_add(n)).unwrap_or(&[]);draw_text_layer(pixels,w,h,&String::from_utf8_lossy(value),layer[9],layer[10],layer[11],layer[12],color,fade_alpha);continue;}
         if kind==5{draw_image_layer(pixels,w,h,layer,images,image_meta,li,time,fade_alpha,style);continue;}
+        if kind==9 {
+            let progress=((time-start)/(end-start).max(0.001)).clamp(0.0,1.0);
+            let flash=layer[3].clamp(0.0,1.0)*(1.0-progress).powi(3);
+            if flash>0.002 {for di in (0..pixels.len()).step_by(4){blend_pixel(pixels,di,color,flash);}}
+            continue;
+        }
         if kind==7{draw_particles(pixels,w,h,time,layer[14].max(0.0) as usize,layer[9],layer[10],layer[11],layer[12],color,fade_alpha,(layer[17].max(0.0) as u32).wrapping_add(li as u32),layer[16].clamp(0.0,6.0) as u8);continue;}
         let mut x_start=((layer[9].clamp(0.0,1.0)*w as f32).ceil() as usize).min(w);
         let mut x_end=(((layer[9]+layer[11]).clamp(0.0,1.0)*w as f32).floor() as usize+1).min(w);
@@ -257,11 +268,11 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
     let w=scene.width as usize;let h=scene.height as usize;let cache=SpatialCache::new(scene.width,scene.height);
     let visual_layers=scene.visual_layers();
     let layer_data:Vec<f32>=visual_layers.iter().flat_map(|l|[
-        match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,"depth"=>8.0,_=>255.0},
+        match l.kind.as_str(){"orb"=>0.0,"bars"=>1.0,"grid"=>2.0,"vignette"=>3.0,"text"=>4.0,"image"=>5.0,"waveform"=>6.0,"particles"=>7.0,"depth"=>8.0,"impact"=>9.0,_=>255.0},
         l.start,l.end,l.opacity,l.fade_in,l.fade_out,l.color[0] as f32,l.color[1] as f32,l.color[2] as f32,
         l.x,l.y,l.layer_width,l.layer_height,l.amplitude,
-        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"|"crossfade"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,"cut"=>8.0,"whip"=>9.0,"glitch"=>10.0,"dip_black"=>11.0,_=>0.0}},
-        if l.kind=="particles" {match l.transition.as_str(){"smooth"|"crossfade"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,"cut"=>8.0,"whip"=>9.0,"glitch"=>10.0,"dip_black"=>11.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
+        if l.kind=="particles" {l.particle_count as f32} else {match l.transition.as_str(){"smooth"|"crossfade"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,"cut"=>8.0,"whip"=>9.0,"glitch"=>10.0,"dip_black"=>11.0,"match_cut"=>12.0,_=>0.0}},
+        if l.kind=="particles" {match l.transition.as_str(){"smooth"|"crossfade"=>1.0,"ease_out"=>2.0,"ease_in_out"=>3.0,"cinematic"=>4.0,"wipe_left"=>5.0,"wipe_right"=>6.0,"flash"=>7.0,"cut"=>8.0,"whip"=>9.0,"glitch"=>10.0,"dip_black"=>11.0,"match_cut"=>12.0,_=>0.0}} else if l.kind=="image" {match l.image_effect.as_str(){"grayscale"=>1.0,"sepia"=>2.0,"invert"=>3.0,"duotone"=>4.0,_=>0.0}} else {0.0},
         if l.kind=="particles" {match l.particle_behavior.as_str(){"orbit"=>1.0,"burst"=>2.0,"spiral"=>3.0,"rain"=>4.0,"fountain"=>5.0,"vortex"=>6.0,_=>0.0}} else if l.kind=="image" {l.effect_strength} else {l.text.len() as f32},
         0.0,0.0,l.beat_reactive
     ]).collect();
@@ -278,7 +289,8 @@ pub fn render_sequence(scene:&crate::scene::Scene,envelope:&crate::audio::AudioE
             let offset=image_data.len();image_data.resize(offset+frame_bytes,0);
             image_meta[i*3]=offset as u32;image_meta[i*3+1]=scene.width;image_meta[i*3+2]=scene.height;
             let source_offset=l.source_offset.to_string();let frame_limit=(((l.end-l.start)*scene.fps as f32).ceil() as u64).to_string();
-            let filter=format!("setpts=PTS/{:.4},fps={},scale={}:{}:force_original_aspect_ratio=increase,crop={}:{},setsar=1",l.playback_rate,scene.fps,w,h,w,h);
+            let ramp=if l.speed_ramp>0.001 {format!("+{:.4}*sin(PI*T/{:.4})",l.speed_ramp,(l.end-l.start).max(0.1))} else {String::new()};
+            let filter=format!("setpts=PTS/({:.4}{}),fps={},tpad=stop_mode=clone:stop_duration=2,scale={}:{}:force_original_aspect_ratio=increase,crop={}:{},setsar=1",l.playback_rate,ramp,scene.fps,w,h,w,h);
             let mut child=Command::new("ffmpeg").args(["-v","error","-ss",&source_offset,"-i"]).arg(scene_root.join(&l.asset))
                 .args(["-an","-vf",&filter,"-frames:v",&frame_limit,"-f","rawvideo","-pix_fmt","rgba","pipe:1"])
                 .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().with_context(||format!("starting video shot decoder for {}",l.asset))?;

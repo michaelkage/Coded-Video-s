@@ -7,6 +7,8 @@ pub mod captions;
 pub mod render;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod scene;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod story;
 
 use wasm_bindgen::prelude::*;
 
