@@ -38,11 +38,11 @@ def setup():
  vm=mat("Atmospheric volume",(.2,.3,.4));vm.use_nodes=True;nt=vm.node_tree;nt.nodes.clear();o=nt.nodes.new("ShaderNodeOutputMaterial");v=nt.nodes.new("ShaderNodeVolumePrincipled");v.inputs["Density"].default_value=.006;v.inputs["Anisotropy"].default_value=.4;nt.links.new(v.outputs["Volume"],o.inputs["Volume"]);bpy.ops.mesh.primitive_cube_add(size=2,location=(0,0,24));f=bpy.context.object;f.scale=(180,180,65);f.data.materials.append(vm)
  return s
 def building(x,y,w,d,h,n,hero=False):
- box("Tower structural core",(x,y,h/2),(w,d,h),concrete,.12);floors=max(3,int(h/3));fh=h/floors
+ box("Tower structural core",(x,y,h/2),(w,d,h),concrete,.12);floors=max(3,int(h/4.5));fh=h/floors
  for f in range(floors):
   z=f*fh+fh/2
   for side in range(4):
-   count=max(2,int((w if side<2 else d)/1.7))
+   count=max(2,int((w if side<2 else d)/2.6))
    for j in range(count):
     u=(j+.5)/count-.5
     if side==0:p=(x+u*w,y-d/2-.04,z);dim=(w/count*.8,.06,fh*.68)
