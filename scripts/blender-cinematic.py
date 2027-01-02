@@ -108,7 +108,7 @@ def fracture():
   o=box("Fractured structural concrete debris",(random.uniform(-7,7),random.uniform(-7,7),random.uniform(7,32)),(random.uniform(.8,2.6),random.uniform(.7,2),random.uniform(.7,2.8)),concrete,.1);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(2,12);o.rigid_body.friction=.72;o.rigid_body.restitution=.08;o.rigid_body.linear_velocity=(random.uniform(-5,5),random.uniform(-3,3),random.uniform(-1,4));o.rigid_body.angular_velocity=(random.uniform(-3,3),random.uniform(-3,3),random.uniform(-3,3))
 
 def add_ai_billboard(i,shot,data):
- story=str(data.get("story",{}).get("prompt",""))[:12000];continuity=data.get("continuity",{});character=str(continuity.get("character_description",""))[:3000];location=str(continuity.get("location_description",""))[:3000]
+ story=str(data.get("story",{}).get("prompt",""))[:12000];continuity=data.get("continuity",{});story_config=data.get("story",{});character=str(continuity.get("character_description",story_config.get("character_description","")))[:3000];location=str(continuity.get("location_description",story_config.get("location_description","")))[:3000]
  title=str(shot.get("title",""));purpose=str(shot.get("purpose",""))[:3000]
  digest=hashlib.sha256(json.dumps([story,title,purpose,character,location],ensure_ascii=False).encode()).hexdigest()[:16]
  path=os.path.join(out,f"ai-shot-{i:02d}-{digest}.png")
