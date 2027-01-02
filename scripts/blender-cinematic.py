@@ -129,10 +129,10 @@ def render(i,title,mode,shot,data):
   t=(f-1)/(N-1);cam.location=Vector(loc)+Vector((-8*t,4*sin(t*pi),2.5*sin(t*pi*.8)));cam.rotation_euler=base;cam.keyframe_insert(data_path="location",frame=f);cam.keyframe_insert(data_path="rotation_euler",frame=f)
  s.frame_set(1);s.render.filepath=os.path.join(out,f"cv3d-{i:02d}-")
  if s.rigidbody_world:s.rigidbody_world.point_cache.frame_start=1;s.rigidbody_world.point_cache.frame_end=N
- bpy.ops.render.render(animation=True);prefix=os.path.join(OUT,f"cv3d-{i:02d}-")
- subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-framerate",str(FPS),"-start_number","1","-i",prefix+"%04d.png","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",os.path.join(OUT,f"cv3d-shot-{i:02d}.mp4")],check=True)
- for n in os.listdir(OUT):
-  if n.startswith(f"cv3d-{i:02d}-") and n.endswith(".png"):os.remove(os.path.join(OUT,n))
+ bpy.ops.render.render(animation=True);prefix=os.path.join(out,f"cv3d-{i:02d}-")
+ subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-framerate",str(FPS),"-start_number","1","-i",prefix+"%04d.png","-c:v","libx264","-preset","veryfast","-crf","19","-pix_fmt","yuv420p","-movflags","+faststart",os.path.join(out,f"cv3d-shot-{i:02d}.mp4")],check=True)
+ for n in os.listdir(out):
+  if n.startswith(f"cv3d-{i:02d}-") and n.endswith(".png"):os.remove(os.path.join(out,n))
  print("3D plate",i,title,mode,flush=True)
 def main():
  data=json.loads(open(os.getenv("SCENE_PATH","scenes/forged-in-code/generated-scene.json")).read());auth=data.get("shots",[]);defs=[("CITY WAKES","city"),("CITY SCALE","city"),("THE BRIDGE","bridge"),("MOUNTAIN RANGE","terrain"),("PRESSURE BUILDS","hybrid"),("THE FRACTURE","destruction"),("THE COLLAPSE","hybrid"),("NEW WORLD","terrain")];manifest=[]
@@ -143,5 +143,5 @@ def main():
   elif any(k in txt for k in ("destroy","collapse","fracture","shatter","crash","explosion")):mode="destruction"
   elif any(k in txt for k in ("city","tower","building","urban","skyscraper")):mode="city"
   title=sh.get("title",title);manifest.append({"shot":i,"title":title,"mode":mode,"angle":"low three-quarter aerial","focal_length_mm":32 if mode=="terrain" else 48 if mode=="bridge" else 52 if mode=="destruction" else 44,"aperture_fstop":2.8 if i in (1,6) else 4.0,"light_direction":"hard sun upper-left, cool sky fill"});render(i,title,mode,sh,data)
- json.dump(manifest,open(os.path.join(OUT,"cinematic-camera-manifest.json"),"w"),indent=2)
+ json.dump(manifest,open(os.path.join(out,"cinematic-camera-manifest.json"),"w"),indent=2)
 if __name__=="__main__":main()
