@@ -84,6 +84,19 @@ def bridge():
     end=x+side*(i+1)*2.2;o=box("Tension cable",((x+end)/2,0,18+i*.65),(.075,.075,math.sqrt((end-x)**2+14**2)),gold);o.rotation_euler[1]=math.atan2(end-x,14)
  for x in range(-39,40,3):
   for y in (-4.2,4.2):box("Bridge guard post",(x,y,13.3),(.18,.18,2.1),steel,.03)
+def collapse_tower():
+ if bpy.context.scene.rigidbody_world is None:bpy.ops.rigidbody.world_add()
+ # A six-storey structural frame is assembled from independent columns, beams and floor plates.
+ # Every member has mass and angular momentum, so the whole frame buckles under gravity and impact.
+ for floor in range(6):
+  z=2.2+floor*4.6
+  for x in (-5.1,5.1):
+   for y in (-4.1,4.1):
+    o=box("Collapsing tower reinforced column",(x,y,z),(1.05,1.05,4.35),concrete,.08);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=18;o.rigid_body.friction=.78;o.rigid_body.restitution=.06;o.rigid_body.linear_velocity=(x*.16,random.uniform(-1.2,1.2),random.uniform(-1.5,.5));o.rigid_body.angular_velocity=(random.uniform(-1.4,1.4),random.uniform(-1.4,1.4),random.uniform(-1.4,1.4))
+  for y in (-4.1,4.1):
+   beam=box("Collapsing tower cross beam",(0,y,z+2.05),(10.2,.75,.8),steel,.08);bpy.context.view_layer.objects.active=beam;bpy.ops.rigidbody.object_add();beam.rigid_body.mass=24;beam.rigid_body.friction=.7;beam.rigid_body.linear_velocity=(random.uniform(-2,2),random.uniform(-1,1),-1.0);beam.rigid_body.angular_velocity=(random.uniform(-1,1),random.uniform(-1,1),random.uniform(-1,1))
+  slab=box("Collapsing tower floor plate",(0,0,z+2.25),(10.5,8.5,.32),concrete,.08);bpy.context.view_layer.objects.active=slab;bpy.ops.rigidbody.object_add();slab.rigid_body.mass=38;slab.rigid_body.friction=.8;slab.rigid_body.linear_velocity=(random.uniform(-1,1),random.uniform(-1,1),-1.5);slab.rigid_body.angular_velocity=(random.uniform(-.8,.8),random.uniform(-.8,.8),random.uniform(-.8,.8))
+
 def fracture():
  bpy.ops.rigidbody.world_add();world=bpy.context.scene.rigidbody_world;world.substeps_per_frame=8;world.solver_iterations=20
  floor=box("Debris collision floor",(0,0,-.5),(120,120,1),road);bpy.context.view_layer.objects.active=floor;bpy.ops.rigidbody.object_add();floor.rigid_body.type="PASSIVE"
@@ -131,7 +144,7 @@ def render(i,title,mode,shot,data):
   terrain();bridge()
   for j in range(4):
    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=10,radius=1,location=(random.uniform(-40,40),random.uniform(25,45),random.uniform(20,30)));o=bpy.context.object;o.name="Volumetric cloud";o.scale=(12,7,3);m=mat("Cloud density",(.2,.3,.4));nt=m.node_tree;nt.nodes.clear();q=nt.nodes.new("ShaderNodeOutputMaterial");v=nt.nodes.new("ShaderNodeVolumePrincipled");v.inputs["Density"].default_value=.04;nt.links.new(v.outputs["Volume"],q.inputs["Volume"]);o.data.materials.append(m)
- if mode=="destruction" or (mode=="hybrid" and i in (5,7)):building(0,0,12,10,35,999,True);fracture()
+ if mode=="destruction" or (mode=="hybrid" and i in (5,7)):collapse_tower();fracture()
  elif mode=="city" or mode=="hybrid":building(0,0,10,8,28,998,True)
  if mode in ("city","destruction","hybrid"):add_ai_billboard(i,shot,data)
  target=(0,0,11) if mode=="terrain" else (0,0,15) if mode=="bridge" else (0,0,16) if mode=="destruction" else (0,0,12);loc=(44,-65,36) if mode=="terrain" else (38,-48,25) if mode=="bridge" else (34,-47,24) if mode=="destruction" else (36,-48,28);lens=32 if mode=="terrain" else 48 if mode=="bridge" else 52 if mode=="destruction" else 44
