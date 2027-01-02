@@ -51,6 +51,8 @@ pub struct Shot {
     #[serde(default)] pub hook: bool,
     #[serde(default)] pub speed_ramp: f32,
     #[serde(default)] pub impact_frame: bool,
+    #[serde(default = "default_image_effect")] pub image_effect: String,
+    #[serde(default = "default_effect_strength")] pub effect_strength: f32,
 }
 fn default_shot_transition_seconds() -> f32 { 0.28 }
 fn default_shot_motion() -> f32 { 0.55 }
@@ -150,6 +152,8 @@ impl Scene {
             if !shot.source_offset.is_finite() || shot.source_offset < 0.0 { bail!("shot source_offset must be non-negative"); }
             if !shot.playback_rate.is_finite() || !(0.25..=2.0).contains(&shot.playback_rate) { bail!("shot playback_rate must be within 0.25..=2"); }
             if !shot.speed_ramp.is_finite() || !(0.0..=0.85).contains(&shot.speed_ramp) { bail!("shot speed_ramp must be within 0..=0.85"); }
+            if !["none","grayscale","sepia","invert","duotone"].contains(&shot.image_effect.as_str()) { bail!("unsupported shot image effect: {}",shot.image_effect); }
+            if !shot.effect_strength.is_finite() || !(0.0..=1.0).contains(&shot.effect_strength) { bail!("shot effect_strength must be within 0..=1"); }
             if !["fade", "smooth", "ease_out", "ease_in_out", "cinematic", "wipe_left", "wipe_right", "flash", "auto", "cut", "crossfade", "whip", "glitch", "dip_black", "match_cut"].contains(&shot.transition.as_str()) { bail!("unsupported shot transition: {}", shot.transition); }
         }
         if !self.motion_blur.is_finite() || !(0.0..=0.8).contains(&self.motion_blur) { bail!("motion_blur must be within 0..=0.8"); }
@@ -167,8 +171,8 @@ impl Scene {
                 fade_in: fade, fade_out: fade, color: [255,255,255], text: String::new(),
                 asset: shot.asset.clone(), media_type: shot.media_type.clone(), source_offset: shot.source_offset, playback_rate: shot.playback_rate, speed_ramp: shot.speed_ramp, x: 0.0, y: 0.0, layer_width: 1.0, layer_height: 1.0,
                 amplitude: shot.camera_motion, particle_count: 0, beat_reactive: 0.08,
-                transition: shot.transition.clone(), image_effect: "none".into(),
-                effect_strength: 1.0, particle_behavior: "drift".into(),
+                transition: shot.transition.clone(), image_effect: shot.image_effect.clone(),
+                effect_strength: shot.effect_strength, particle_behavior: "drift".into(),
             });
             if shot.impact_frame {
                 let impact_end=(shot.start+0.14).min(shot.end);
@@ -259,7 +263,7 @@ mod director_tests {
     fn director_adapts_layers_without_invalidating_timing() {
         let mut scene=Scene{id:"t".into(),title:"t".into(),duration_seconds:10.0,width:640,height:360,fps:30,
             audio:AudioConfig{source:"procedural".into(),path:"x.wav".into(),url:String::new(),voice_id:String::new(),voiceover_text:String::new(),sfx_prompt:String::new()},
-            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,speed_ramp:0.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:0.5,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false,speed_ramp:0.0,impact_frame:false},Shot{id:"shot-2".into(),title:"THE REVEAL".into(),purpose:"Let the narration breathe".into(),asset:"assets/reveal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.5,end:1.0,transition:"auto".into(),transition_seconds:0.3,camera_motion:0.5,overlay_text:"THE REVEAL".into(),hook:false,speed_ramp:0.0,impact_frame:false}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into(),beginning:String::new(),conflict:String::new(),climax:String::new(),payoff:String::new(),prompt:String::new()},auto_director:true,motion_blur:0.0};
+            captions:String::new(),audio_data:String::new(),layers:vec![VisualLayer{kind:"orb".into(),start:0.0,end:10.0,opacity:1.0,fade_in:1.0,fade_out:1.0,color:[1,2,3],text:String::new(),asset:String::new(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,speed_ramp:0.0,x:0.0,y:0.0,layer_width:1.0,layer_height:1.0,amplitude:0.5,particle_count:32,beat_reactive:0.0,transition:"auto".into(),image_effect:"none".into(),effect_strength:0.8,particle_behavior:"drift".into()}],shots:vec![Shot{id:"shot-1".into(),title:"THE SIGNAL".into(),purpose:"Open the story".into(),asset:"assets/signal.webm".into(),media_type:"video".into(),source_offset:0.0,playback_rate:1.0,start:0.0,end:0.5,transition:"auto".into(),transition_seconds:0.2,camera_motion:0.5,overlay_text:"A SIGNAL".into(),hook:false,speed_ramp:0.0,impact_frame:false,image_effect:"none".into(),effect_strength:1.0},Shot{id:"shot-2".into(),title:"THE REVEAL".into(),purpose:"Let the narration breathe".into(),asset:"assets/reveal.jpg".into(),media_type:"image".into(),source_offset:0.0,playback_rate:1.0,start:0.5,end:1.0,transition:"auto".into(),transition_seconds:0.3,camera_motion:0.5,overlay_text:"THE REVEAL".into(),hook:false,speed_ramp:0.0,impact_frame:false,image_effect:"none".into(),effect_strength:1.0}],story:StoryConfig{logline:"A signal wakes a machine.".into(),hook:"STOP SCROLLING".into(),beginning:String::new(),conflict:String::new(),climax:String::new(),payoff:String::new(),prompt:String::new()},auto_director:true,motion_blur:0.0};
         let e=crate::audio::AudioEnvelope{fps:30,bass:vec![0.8;30],mid:vec![0.7;30],treble:vec![0.5;30],beats:[vec![0.8;15],vec![0.0;15]].concat(),rms:vec![0.5;30],voice_activity:[vec![0.0;15],vec![0.6;15]].concat()};
         apply_audio_direction(&mut scene,&e);
         assert_eq!(scene.layers[0].transition,"smooth");

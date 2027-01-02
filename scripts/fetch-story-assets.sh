@@ -28,4 +28,5 @@ optimize_still "$DEST/molten-metal.source.jpg" "$DEST/molten-metal.jpg"
 for file in circuit-board.jpg shower-of-sparks.jpg molten-metal.jpg welding.webm lunar-data-centers.webm; do
   test -s "$DEST/$file" || { echo "Missing story asset: $file" >&2; exit 1; }
 done
-echo "Fetched and optimized three licensed still images and two licensed video shots."
+python3 "$ROOT/scripts/discover-visual-assets.py"
+echo "Fetched and optimized licensed story stills and moving footage."
