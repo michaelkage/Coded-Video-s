@@ -19,7 +19,8 @@ An audio-reactive video generator built around a Blood procedural kernel, a Rust
 - Rust stable and Cargo.
 - FFmpeg with libx264, AAC, and libmp3lame encoders plus WebM/VP8 decoding; native PNG/JPEG image decoding for still shots and audio conversion/mixing.
 - Blood 0.0.28 and wasm-ld for the procedural kernel.
-- ELEVENLABS_API_KEY only when selecting the ElevenLabs audio source.
+- `GEMINI_API_KEY` only when enabling Gemini image generation (optional; image failures retain the existing footage/3D assets).
+- `ELEVENLABS_API_KEY` only when selecting the ElevenLabs audio source.
 - whisper-cli only when using the Transcribe command.
 - A modern browser for preview and MediaRecorder.
 
@@ -45,6 +46,14 @@ Generate captions from imported audio using whisper.cpp:
 ```sh
 cargo run --manifest-path rust-engine/Cargo.toml -- transcribe assets/audio/input.wav --output scenes/forged-in-code/captions.json
 ```
+
+## Gemini image generation
+
+Gemini is the first-choice AI image provider. Add a repository Actions secret named `GEMINI_API_KEY` (Settings → Secrets and variables → Actions → New repository secret). The key is read only by the image-generation workflow and is never written to scene files, logs, or the repository. The default model is `gemini-2.5-flash-image`; optionally override it with the Actions variable `GEMINI_IMAGE_MODEL`.
+
+The generator uses Gemini's `generateContent` image response, retries transient network/server errors and rate-limit responses with bounded backoff, validates returned PNG data, and falls through to other configured providers if present. The default provider order is `gemini,openai,stability`; it is safe to leave the latter two unconfigured.
+
+When the scene describes a character or location, the pipeline creates canonical reference images once and reuses both references in each shot request. Successful generated stills are assigned to the corresponding shot in the generated scene. If credentials are absent, quota is exhausted, a request is blocked, or image output is invalid, that shot keeps its existing licensed footage and procedural 3D fallback. No AI image provider is required for the video build to complete.
 
 ## ElevenLabs
 
