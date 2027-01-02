@@ -115,7 +115,7 @@ cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forg
 Generate a new eight-shot story from a prompt:
 
 ```sh
-OPENAI_API_KEY=... cargo run --release --manifest-path rust-engine/Cargo.toml -- story "A city that runs on memories" --output scenes/generated-story/scene.json
+OPENAI_API_KEY=... cargo run --release --manifest-path rust-engine/Cargo.toml -- story "A city that runs on memories" --output scenes/forged-in-code/generated-scene.json
 ```
 
 The story director requests a structured beginning, conflict, climax and payoff from an OpenAI-compatible chat-completions provider when `OPENAI_API_KEY` is present. Configure `OPENAI_BASE_URL` and `OPENAI_MODEL` for compatible providers. Without credentials or when the provider fails, a local deterministic story director still creates a complete eight-shot narrative, voiceover, shot purposes and overlays. It selects from the licensed local image/video catalog using shot-purpose tags and avoids repetitive adjacent assets where possible.
@@ -124,3 +124,6 @@ The native renderer preserves the full transition enum, including flash, glitch,
 
 
 The visual asset fetch step also queries Wikimedia Commons for additional CC0, CC BY and CC BY-SA stills, filters out non-commercial/no-derivatives licenses, records source/author/license metadata, and writes a scene-aware asset catalog. The story director ranks this catalog against shot-purpose tags, avoids repeating the immediately preceding asset, alternates moving footage where relevant, and assigns per-shot color treatments. If Commons is unavailable, the original checked-in starter assets remain usable.
+
+
+For a hosted prompt-driven render, open **Actions → Build and deploy media preview → Run workflow** and enter a story prompt. Add `OPENAI_API_KEY` under repository Actions secrets to use the external story model; without it, the local story director automatically creates the four-act/eight-shot fallback. The optional `OPENAI_BASE_URL` and `OPENAI_MODEL` repository variables support compatible endpoints.
