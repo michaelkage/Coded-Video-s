@@ -96,7 +96,9 @@ jobs:
           blender --background --factory-startup --python scripts/blender-cinematic.py
           python3 scripts/apply-3d-plates.py scenes/forged-in-code/generated-scene.json
       - name: Run cinematic media resilience tests
-        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+        run: |
+          python3 -m py_compile scripts/generate-ai-visuals-v2.py scripts/blender-cinematic.py scripts/apply-3d-plates.py tests/test_media_pipeline.py
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Render starter scene
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
