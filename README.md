@@ -130,8 +130,21 @@ For a hosted prompt-driven render, open **Actions → Build and deploy media pre
 
 ## AI visuals, shot sound and visual proof
 
-The hosted build attempts one scene-specific still for each of the eight story beats through the OpenAI-compatible Images API (`gpt-image-1` by default). It uses `OPENAI_API_KEY`, optional `OPENAI_BASE_URL`, and optional `OPENAI_IMAGE_MODEL`. Generated PNGs are cached by prompt/model hash. If credentials are absent, quota is exhausted, the provider times out, or the endpoint returns an unsupported response, the scene keeps its already selected licensed footage and procedural visuals; the build continues. AI image generation is optional and may incur provider charges when enabled.
+The hosted build attempts scene-specific images through an automatic OpenAI-compatible Images API then Stability AI fallback. Configure OPENAI_API_KEY and/or STABILITY_API_KEY; optional variables are OPENAI_BASE_URL, OPENAI_IMAGE_MODEL, and AI_IMAGE_PROVIDER_ORDER (default openai,stability). If both providers fail, the build retains its procedural 3D plates and licensed footage. Character-led scenes can define continuity.character_description and location-led scenes can define continuity.location_description; the generator creates canonical reference sheets and locks identity, geography, time of day and light direction into shot prompts. Image generation is optional and may incur provider charges when enabled.
 
 The native renderer creates a separate sound-effects track from the actual shot timeline. It places a short stereo whoosh before each cut and adds a low hit plus a bright transient at impact shots. This track is mixed with the cinematic bed and ducked beneath narration, so sound events follow the edit rather than playing as an unrelated loop.
 
 After MP4 rendering, CI extracts eight evenly spaced frames into a 4×2 contact sheet at `docs/renders/forged-in-code-storyboard.jpg`. The manifest exposes it as `storyboard_url`. This is generated from the encoded output—not the editor preview—so it provides a quick visual check of what was actually rendered. View it at [the published storyboard](https://michaelkage.github.io/Coded-Video-s/renders/forged-in-code-storyboard.jpg).
+
+
+## Procedural 3D cinematic renderer
+
+The Pages pipeline now installs Blender and renders eight 3-second 3D shot plates before the Rust edit. The Blender backend generates a varied city grid, curtain-wall facades with visible warm interior rooms, angle-dependent Fresnel glass, hard upper-left sunlight and shadowing, a multi-octave displaced mountain range, a cable-stayed bridge with structural details, atmospheric scattering volumes, volumetric cloud banks, explicit lens/focus/aperture settings, depth of field, camera choreography and directional motion blur. Destruction shots build clipped Voronoi glass shards and send them through Blender Bullet rigid-body simulation with mass, momentum, angular velocity and collisions. The validated H.264 plates replace story shots without changing authored start/end times; Rust still owns shot sequencing, audio, captions, final 1080p/60 encoding and the final-render storyboard.
+
+The CI workflow uses Blender headless EEVEE Next at 960×540/24 fps for source plates, then the existing Rust pipeline produces the final 1920×1080/60 MP4. Eight plates are cached between matching scene builds. Run scripts/blender-cinematic.py locally with Blender 4.x and FFmpeg; scripts/apply-3d-plates.py validates clips with ffprobe before binding. Camera metadata is published as data/cinematic-camera-manifest.json.
+
+Run the 19 offline media-pipeline regression guards with:
+
+    python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+Optional interactive-engine integrations are catalogued in ENGINE-TOOLING.md and engine-tooling.json: Jolt Physics, Terrain3D, Effekseer (FXea in supplied ASR), Voxel Tools, and Recast/Detour. They are intentionally not linked into the video renderer; Blender Bullet is the offline destruction solver.
