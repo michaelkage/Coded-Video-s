@@ -28,7 +28,11 @@ def setup():
  if hasattr(sun.data,"shadow_cascade_count"):sun.data.shadow_cascade_count=4
  if hasattr(sun.data,"shadow_cascade_max_distance"):sun.data.shadow_cascade_max_distance=180
  bpy.ops.object.light_add(type="AREA",location=(4,-18,18));fill=bpy.context.object;fill.data.energy=1800;fill.data.shape="DISK";fill.data.size=12;fill.rotation_euler=(Vector((0,0,7))-fill.location).to_track_quat("-Z","Y").to_euler()
- s.use_nodes=True;nt=s.node_tree;nt.nodes.clear();rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("CompositorNodeComposite");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"]);s.render.use_motion_blur=True;s.render.motion_blur_shutter=.35
+ if hasattr(s,"compositing_node_group"):
+  nt=bpy.data.node_groups.new("Cinematic glare compositor","CompositorNodeTree");s.compositing_node_group=nt;nt.interface.new_socket(name="Image",in_out="OUTPUT",socket_type="NodeSocketColor");rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("NodeGroupOutput");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"])
+ else:
+  s.use_nodes=True;nt=s.node_tree;nt.nodes.clear();rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("CompositorNodeComposite");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"])
+ s.render.use_motion_blur=True;s.render.motion_blur_shutter=.35
  vm=mat("Atmospheric volume",(.2,.3,.4));vm.use_nodes=True;nt=vm.node_tree;nt.nodes.clear();o=nt.nodes.new("ShaderNodeOutputMaterial");v=nt.nodes.new("ShaderNodeVolumePrincipled");v.inputs["Density"].default_value=.006;v.inputs["Anisotropy"].default_value=.4;nt.links.new(v.outputs["Volume"],o.inputs["Volume"]);bpy.ops.mesh.primitive_cube_add(size=2,location=(0,0,24));f=bpy.context.object;f.scale=(180,180,65);f.data.materials.append(vm)
  return s
 def building(x,y,w,d,h,n,hero=False):
