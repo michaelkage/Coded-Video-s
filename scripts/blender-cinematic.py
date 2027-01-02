@@ -21,7 +21,9 @@ def box(n,l,d,m,b=0):
 def setup():
  global concrete,steel,glass,room,road,rock,water,gold
  concrete=mat("Weathered concrete",(.19,.23,.25),.18,.72);steel=mat("Anodized steel",(.025,.045,.06),.82,.25);glass=mat("Fresnel curtain glass",(.055,.2,.28),.72,.12,.22);room=mat("Warm interior room", (1,.43,.13),.12,.3,0,2.2);road=mat("Asphalt",(.035,.045,.05),.05,.92);rock=mat("Mountain stone",(.18,.21,.2),.05,.88);water=mat("River water",(.018,.11,.16),.48,.12,.35);gold=mat("Brushed titanium",(.42,.29,.14),.86,.22)
- s=bpy.context.scene;s.render.engine="BLENDER_EEVEE_NEXT";s.render.resolution_x=W;s.render.resolution_y=H;s.render.fps=FPS;s.frame_end=N;s.view_settings.view_transform="AgX";s.render.image_settings.file_format="PNG";s.render.image_settings.color_mode="RGBA"
+ s=bpy.context.scene;s.render.engine="BLENDER_EEVEE" if bpy.app.version >= (5,0,0) else "BLENDER_EEVEE_NEXT";s.render.resolution_x=W;s.render.resolution_y=H;s.render.fps=FPS;s.frame_end=N;s.view_settings.view_transform="AgX"
+ if hasattr(s.render.image_settings,"media_type"):s.render.image_settings.media_type="IMAGE"
+ s.render.image_settings.file_format="PNG";s.render.image_settings.color_mode="RGBA"
  w=bpy.data.worlds.new("Blue-hour sky");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs["Color"].default_value=(.025,.055,.095,1);w.node_tree.nodes["Background"].inputs["Strength"].default_value=.35
  bpy.ops.object.light_add(type="SUN",location=(0,-15,35));sun=bpy.context.object;sun.data.energy=3;sun.data.angle=math.radians(.35);sun.rotation_euler=(.42,-.56,-.49)
  if hasattr(sun.data,"use_shadow"):sun.data.use_shadow=True
