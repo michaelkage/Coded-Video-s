@@ -109,6 +109,12 @@ class GeminiImageProviderTests(unittest.TestCase):
     def test_default_provider_order_is_gemini_first(self):
         self.assertIn('"gemini,openai,stability"', (ROOT / "scripts/generate-ai-visuals-v2.py").read_text())
 
+    def test_3d_fallback_does_not_overwrite_generated_ai_still(self):
+        source = (ROOT / "scripts/apply-3d-plates.py").read_text()
+        self.assertIn('if shot.get("ai_generated") and selected.is_file():', source)
+        self.assertIn('shot["media_type"] = "image"', source)
+        self.assertIn('preserved_ai += 1', source)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
