@@ -60,23 +60,24 @@ jobs:
           test -n "$prompt"
           echo "Directing a fresh eight-shot story from the selected prompt."
           cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$prompt" --output scenes/forged-in-code/generated-scene.json
-      - name: Generate scene-specific AI visuals (with licensed-footage fallback)
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
-          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
-        run: python3 scripts/generate-ai-visuals.py scenes/forged-in-code/generated-scene.json
-      - name: Restore optional ElevenLabs media cache
+      - name: Restore AI visual and optional ElevenLabs media cache
         uses: actions/cache@v4
         with:
           path: |
+            scenes/forged-in-code/assets/ai-shot-*.png
             assets/audio/forged-in-code.wav
             assets/audio/forged-in-code.cache
             assets/audio/forged-in-code.sfx.mp3
             assets/audio/forged-in-code.sfx.cache
             assets/audio/forged-in-code.mixed.mp3
             scenes/forged-in-code/captions.json
-          key: media-forged-in-code-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json') }}
+          key: media-forged-in-code-v2-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json', 'scripts/generate-ai-visuals.py') }}
+      - name: Generate scene-specific AI visuals (with licensed-footage fallback)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
+        run: python3 scripts/generate-ai-visuals.py scenes/forged-in-code/generated-scene.json
       - name: Render starter scene
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
