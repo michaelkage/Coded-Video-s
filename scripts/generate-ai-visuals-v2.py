@@ -14,10 +14,10 @@ def multipart(fields,files):
 def openai(prompt,out,ref=None):
  key=os.getenv("OPENAI_API_KEY","").strip()
  if not key:raise RuntimeError("OpenAI key missing")
- fields={"model":os.getenv("OPENAI_IMAGE_MODEL","gpt-image-1"),"prompt":prompt,"size":"1536x1024","quality":"low","n":"1"}
+ fields={"model":(os.getenv("OPENAI_IMAGE_MODEL","").strip() or "gpt-image-1"),"prompt":prompt,"size":"1536x1024","quality":"low","n":"1"}
  if ref and valid(ref):body,ct=multipart(fields,{"image":(ref.name,ref.read_bytes(),"image/png")});ep="/images/edits"
  else:body=json.dumps(fields).encode();ct="application/json";ep="/images/generations"
- req=urllib.request.Request(os.getenv("OPENAI_BASE_URL","https://api.openai.com/v1").rstrip("/")+ep,data=body,headers={"Authorization":"Bearer "+key,"Content-Type":ct})
+ req=urllib.request.Request((os.getenv("OPENAI_BASE_URL","").strip().rstrip("/") or "https://api.openai.com/v1")+ep,data=body,headers={"Authorization":"Bearer "+key,"Content-Type":ct})
  with urllib.request.urlopen(req,timeout=110) as h:d=json.loads(h.read())
  raw=base64.b64decode(d["data"][0]["b64_json"],validate=True)
  if not 12000<len(raw)<25000000:raise RuntimeError("OpenAI image size invalid")
@@ -32,7 +32,7 @@ def stability(prompt,out,ref=None):
  if not 12000<len(raw)<25000000 or not raw.startswith(b"\x89PNG\r\n\x1a\n"):raise RuntimeError("Stability PNG invalid")
  out.write_bytes(raw);return "stability"
 def generate(prompt,out,ref=None):
- for name in [x.strip().lower() for x in os.getenv("AI_IMAGE_PROVIDER_ORDER","openai,stability").split(",")]:
+ for name in [x.strip().lower() for x in (os.getenv("AI_IMAGE_PROVIDER_ORDER","").strip() or "openai,stability").split(",") if x.strip()]:
   fn={"openai":openai,"stability":stability}.get(name)
   if not fn:continue
   for attempt in range(2):
