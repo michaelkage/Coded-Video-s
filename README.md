@@ -141,9 +141,9 @@ After MP4 rendering, CI extracts eight evenly spaced frames into a 4×2 contact 
 
 The Pages pipeline now installs Blender and renders eight 3-second 3D shot plates before the Rust edit. The Blender backend generates a varied city grid, curtain-wall facades with visible warm interior rooms, angle-dependent Fresnel glass, hard upper-left sunlight and shadowing, a multi-octave displaced mountain range, a cable-stayed bridge with structural details, atmospheric scattering volumes, volumetric cloud banks, explicit lens/focus/aperture settings, depth of field, camera choreography and directional motion blur. Destruction shots build clipped Voronoi glass shards and send them through Blender Bullet rigid-body simulation with mass, momentum, angular velocity and collisions. The validated H.264 plates replace story shots without changing authored start/end times; Rust still owns shot sequencing, audio, captions, final 1080p/60 encoding and the final-render storyboard.
 
-The CI workflow uses Blender headless EEVEE Next at 960×540/24 fps for source plates, then the existing Rust pipeline produces the final 1920×1080/60 MP4. Eight plates are cached between matching scene builds. Run scripts/blender-cinematic.py locally with Blender 4.x and FFmpeg; scripts/apply-3d-plates.py validates clips with ffprobe before binding. Camera metadata is published as data/cinematic-camera-manifest.json.
+The CI workflow uses Blender headless EEVEE at 960×540/24 fps for source plates, then the existing Rust pipeline produces the final 1920×1080/60 MP4. Eight plates are cached between matching scene builds. Run scripts/blender-cinematic.py locally with Blender 4.x and FFmpeg; scripts/apply-3d-plates.py validates clips with ffprobe before binding. Camera metadata is published as data/cinematic-camera-manifest.json.
 
-Run the 25 offline media-pipeline regression checks with:
+Run the 26 offline media-pipeline regression checks with:
 
     python3 -m unittest discover -s tests -p 'test_*.py' -v
 
