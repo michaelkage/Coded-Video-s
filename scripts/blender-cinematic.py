@@ -98,7 +98,8 @@ def collapse_tower():
   slab=box("Collapsing tower floor plate",(0,0,z+2.25),(10.5,8.5,.32),concrete,.08);bpy.context.view_layer.objects.active=slab;bpy.ops.rigidbody.object_add();slab.rigid_body.mass=38;slab.rigid_body.friction=.8;slab.rigid_body.linear_velocity=(random.uniform(-1,1),random.uniform(-1,1),-1.5);slab.rigid_body.angular_velocity=(random.uniform(-.8,.8),random.uniform(-.8,.8),random.uniform(-.8,.8))
 
 def fracture():
- bpy.ops.rigidbody.world_add();world=bpy.context.scene.rigidbody_world;world.substeps_per_frame=8;world.solver_iterations=20
+ if bpy.context.scene.rigidbody_world is None:bpy.ops.rigidbody.world_add()
+ world=bpy.context.scene.rigidbody_world;world.substeps_per_frame=8;world.solver_iterations=20
  floor=box("Debris collision floor",(0,0,-.5),(120,120,1),road);bpy.context.view_layer.objects.active=floor;bpy.ops.rigidbody.object_add();floor.rigid_body.type="PASSIVE"
  w,h,n=11.6,24,54;seeds=[(random.uniform(-w/2,w/2),random.uniform(-h/2,h/2)) for _ in range(n)]
  def clip(poly,a,b,c):
