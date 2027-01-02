@@ -132,7 +132,7 @@ def fracture():
    if len(poly)<3:break
   if len(poly)<3:continue
   me=bpy.data.meshes.new("Voronoi glass shard");me.from_pydata([(x,-5.12,18+y) for x,y in poly],[],[tuple(range(len(poly)))]);me.update();o=bpy.data.objects.new(f"Fractured shard {i}",me);bpy.context.collection.objects.link(o);me.materials.append(glass);o.modifiers.new("Glass thickness","SOLIDIFY")
-  bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(.2,1.7);o.rigid_body.friction=.58;seed_rigid_body(o,(random.uniform(-8,8),random.uniform(-4,4),random.uniform(2,12)),(random.uniform(-7,7),random.uniform(-7,7),random.uniform(-7,7)))
+  bpy.ops.object.select_all(action="DESELECT");o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(.2,1.7);o.rigid_body.friction=.58;seed_rigid_body(o,(random.uniform(-8,8),random.uniform(-4,4),random.uniform(2,12)),(random.uniform(-7,7),random.uniform(-7,7),random.uniform(-7,7)))
  for i in range(20):
   o=box("Fractured structural concrete debris",(random.uniform(-7,7),random.uniform(-7,7),random.uniform(7,32)),(random.uniform(.8,2.6),random.uniform(.7,2),random.uniform(.7,2.8)),concrete,.1);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(2,12);o.rigid_body.friction=.72;o.rigid_body.restitution=.08;seed_rigid_body(o,(random.uniform(-5,5),random.uniform(-3,3),random.uniform(-1,4)),(random.uniform(-3,3),random.uniform(-3,3),random.uniform(-3,3)))
 
