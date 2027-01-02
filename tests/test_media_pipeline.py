@@ -39,4 +39,5 @@ class MediaPipeline(unittest.TestCase):
    self.assertNotEqual(result.returncode,0);self.assertIn("Unreadable plate",result.stderr+result.stdout)
  def test_23_tower_is_physically_fractured(self):self.assertIn("def collapse_tower():",B);self.assertIn("Collapsing tower reinforced column",B);self.assertIn("Collapsing tower floor plate",B)
  def test_24_blender_5_compositor_api_is_supported(self):self.assertIn("compositing_node_group",B);self.assertIn("NodeGroupOutput",B)
+ def test_25_rigidbody_impulses_use_animated_release(self):self.assertIn("def seed_rigid_body(",B);self.assertIn("keyframe_insert(data_path=\"kinematic\"",B);self.assertNotIn("linear_velocity",B)
 if __name__=="__main__":unittest.main(verbosity=2)
