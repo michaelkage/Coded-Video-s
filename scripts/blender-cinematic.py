@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Blender cinematic 3D plate generator with procedural city, terrain, bridge and fracture."""
-import bpy,math,os,json,random,subprocess
+import bpy,math,os,json,random,subprocess,hashlib
 from mathutils import Vector
 from math import sin,cos,pi
 root=os.getenv("CV_ROOT",os.getcwd());out=os.path.join(root,"scenes/forged-in-code/assets");os.makedirs(out,exist_ok=True)
@@ -101,7 +101,19 @@ def fracture():
   if len(poly)<3:continue
   me=bpy.data.meshes.new("Voronoi glass shard");me.from_pydata([(x,-5.12,18+y) for x,y in poly],[],[tuple(range(len(poly)))]);me.update();o=bpy.data.objects.new(f"Fractured shard {i}",me);bpy.context.collection.objects.link(o);me.materials.append(glass);o.modifiers.new("Glass thickness","SOLIDIFY")
   bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(.2,1.7);o.rigid_body.friction=.58;o.rigid_body.linear_velocity=(random.uniform(-8,8),random.uniform(-4,4),random.uniform(2,12));o.rigid_body.angular_velocity=(random.uniform(-7,7),random.uniform(-7,7),random.uniform(-7,7))
-def render(i,title,mode):
+ for i in range(20):
+  o=box("Fractured structural concrete debris",(random.uniform(-7,7),random.uniform(-7,7),random.uniform(7,32)),(random.uniform(.8,2.6),random.uniform(.7,2),random.uniform(.7,2.8)),concrete,.1);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(2,12);o.rigid_body.friction=.72;o.rigid_body.restitution=.08;o.rigid_body.linear_velocity=(random.uniform(-5,5),random.uniform(-3,3),random.uniform(-1,4));o.rigid_body.angular_velocity=(random.uniform(-3,3),random.uniform(-3,3),random.uniform(-3,3))
+
+def add_ai_billboard(i,shot,data):
+ story=str(data.get("story",{}).get("prompt",""))[:12000];continuity=data.get("continuity",{});character=str(continuity.get("character_description",""))[:3000];location=str(continuity.get("location_description",""))[:3000]
+ title=str(shot.get("title",""));purpose=str(shot.get("purpose",""))[:3000]
+ digest=hashlib.sha256(json.dumps([story,title,purpose,character,location],ensure_ascii=False).encode()).hexdigest()[:16]
+ path=os.path.join(out,f"ai-shot-{i:02d}-{digest}.png")
+ if not os.path.isfile(path):return
+ image=bpy.data.images.load(path,check_existing=True);m=bpy.data.materials.new(f"AI generated story visual {i}");m.use_nodes=True;nodes=m.node_tree.nodes;links=m.node_tree.links;p=nodes.get("Principled BSDF");tex=nodes.new("ShaderNodeTexImage");tex.image=image;links.new(tex.outputs["Color"],p.inputs["Base Color"]);links.new(tex.outputs["Color"],p.inputs["Emission Color"]);p.inputs["Emission Strength"].default_value=.35
+ bpy.ops.mesh.primitive_plane_add(size=1,location=(0,-4.16,17));screen=bpy.context.object;screen.name="Scene-specific AI visual | emissive architectural display";screen.dimensions=(7.2,4.6,1);screen.rotation_euler[0]=math.radians(90);screen.data.materials.append(m)
+
+def render(i,title,mode,shot,data):
  bpy.ops.wm.read_factory_settings(use_empty=True);s=setup()
  if mode in ("city","hybrid","destruction"):city()
  if mode in ("terrain","bridge","hybrid"):
@@ -109,6 +121,8 @@ def render(i,title,mode):
   for j in range(4):
    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=10,radius=1,location=(random.uniform(-40,40),random.uniform(25,45),random.uniform(20,30)));o=bpy.context.object;o.name="Volumetric cloud";o.scale=(12,7,3);m=mat("Cloud density",(.2,.3,.4));nt=m.node_tree;nt.nodes.clear();q=nt.nodes.new("ShaderNodeOutputMaterial");v=nt.nodes.new("ShaderNodeVolumePrincipled");v.inputs["Density"].default_value=.04;nt.links.new(v.outputs["Volume"],q.inputs["Volume"]);o.data.materials.append(m)
  if mode=="destruction" or (mode=="hybrid" and i in (5,7)):building(0,0,12,10,35,999,True);fracture()
+ elif mode=="city" or mode=="hybrid":building(0,0,10,8,28,998,True)
+ if mode in ("city","destruction","hybrid"):add_ai_billboard(i,shot,data)
  target=(0,0,11) if mode=="terrain" else (0,0,15) if mode=="bridge" else (0,0,16) if mode=="destruction" else (0,0,12);loc=(44,-65,36) if mode=="terrain" else (38,-48,25) if mode=="bridge" else (34,-47,24) if mode=="destruction" else (36,-48,28);lens=32 if mode=="terrain" else 48 if mode=="bridge" else 52 if mode=="destruction" else 44
  bpy.ops.object.camera_add(location=loc);cam=bpy.context.object;cam.data.lens=lens;cam.data.dof.use_dof=True;cam.data.dof.focus_distance=(Vector(target)-cam.location).length;cam.data.dof.aperture_fstop=2.8 if i in (1,6) else 4;cam.rotation_euler=(Vector(target)-cam.location).to_track_quat("-Z","Y").to_euler();s.camera=cam;base=cam.rotation_euler.copy()
  for f in (1,N):
@@ -128,6 +142,6 @@ def main():
   elif "bridge" in txt:mode="bridge"
   elif any(k in txt for k in ("destroy","collapse","fracture","shatter","crash","explosion")):mode="destruction"
   elif any(k in txt for k in ("city","tower","building","urban","skyscraper")):mode="city"
-  title=sh.get("title",title);manifest.append({"shot":i,"title":title,"mode":mode,"angle":"low three-quarter aerial","focal_length_mm":32 if mode=="terrain" else 48 if mode=="bridge" else 52 if mode=="destruction" else 44,"aperture_fstop":2.8 if i in (1,6) else 4.0,"light_direction":"hard sun upper-left, cool sky fill"});render(i,title,mode)
+  title=sh.get("title",title);manifest.append({"shot":i,"title":title,"mode":mode,"angle":"low three-quarter aerial","focal_length_mm":32 if mode=="terrain" else 48 if mode=="bridge" else 52 if mode=="destruction" else 44,"aperture_fstop":2.8 if i in (1,6) else 4.0,"light_direction":"hard sun upper-left, cool sky fill"});render(i,title,mode,sh,data)
  json.dump(manifest,open(os.path.join(OUT,"cinematic-camera-manifest.json"),"w"),indent=2)
 if __name__=="__main__":main()
