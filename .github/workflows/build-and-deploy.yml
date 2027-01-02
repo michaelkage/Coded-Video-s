@@ -46,15 +46,20 @@ jobs:
         run: |
           cargo install wasm-pack --locked
           wasm-pack build rust-engine --target web --out-dir ../docs/pkg --out-name coded_video --release
-      - name: Generate prompt-driven story
-        if: ${{ inputs.story_prompt != '' }}
+      - name: Direct the film story (every build)
         env:
           STORY_PROMPT: ${{ inputs.story_prompt }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
         run: |
-          cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$STORY_PROMPT" --output scenes/forged-in-code/generated-scene.json
+          prompt="$STORY_PROMPT"
+          if [ -z "$prompt" ]; then
+            prompt="$(python3 -c 'import json; print(json.load(open("scenes/forged-in-code/scene.json"))["story"]["prompt"])')"
+          fi
+          test -n "$prompt"
+          echo "Directing a fresh eight-shot story from the selected prompt."
+          cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$prompt" --output scenes/forged-in-code/generated-scene.json
       - name: Restore optional ElevenLabs media cache
         uses: actions/cache@v4
         with:
@@ -70,7 +75,7 @@ jobs:
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          SCENE_PATH: ${{ inputs.story_prompt != '' && 'scenes/forged-in-code/generated-scene.json' || 'scenes/forged-in-code/scene.json' }}
+          SCENE_PATH: scenes/forged-in-code/generated-scene.json
         run: |
           cargo run --release --manifest-path rust-engine/Cargo.toml -- render "$SCENE_PATH" --output docs/renders/forged-in-code.mp4
           cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
