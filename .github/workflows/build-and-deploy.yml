@@ -31,7 +31,7 @@ jobs:
       - name: Install media and Blood tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg clang lld blender
+          sudo apt-get install -y ffmpeg clang lld blender libegl1 libegl-mesa0 libgl1 libglx-mesa0 libgl1-mesa-dri libgbm1 libxkbcommon0
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           echo "BLOOD_TOOLCHAIN=0.0.28" >> "$GITHUB_ENV"
@@ -92,6 +92,9 @@ jobs:
           CV_3D_HEIGHT: 540
           CV_3D_FPS: 24
           CV_3D_FRAMES: 72
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+          MESA_LOADER_DRIVER_OVERRIDE: llvmpipe
         run: |
           blender --background --factory-startup --python scripts/blender-cinematic.py
           python3 scripts/apply-3d-plates.py scenes/forged-in-code/generated-scene.json
