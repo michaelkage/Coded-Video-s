@@ -31,7 +31,7 @@ def setup():
  if hasattr(sun.data,"shadow_cascade_max_distance"):sun.data.shadow_cascade_max_distance=180
  bpy.ops.object.light_add(type="AREA",location=(4,-18,18));fill=bpy.context.object;fill.data.energy=1800;fill.data.shape="DISK";fill.data.size=12;fill.rotation_euler=(Vector((0,0,7))-fill.location).to_track_quat("-Z","Y").to_euler()
  if hasattr(s,"compositing_node_group"):
-  nt=bpy.data.node_groups.new("Cinematic glare compositor","CompositorNodeTree");s.compositing_node_group=nt;nt.interface.new_socket(name="Image",in_out="OUTPUT",socket_type="NodeSocketColor");rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("NodeGroupOutput");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"])
+  nt=bpy.data.node_groups.new("Cinematic compositor","CompositorNodeTree");s.compositing_node_group=nt;nt.interface.new_socket(name="Image",in_out="OUTPUT",socket_type="NodeSocketColor");rl=nt.nodes.new("CompositorNodeRLayers");co=nt.nodes.new("NodeGroupOutput");nt.links.new(rl.outputs["Image"],co.inputs["Image"])
  else:
   s.use_nodes=True;nt=s.node_tree;nt.nodes.clear();rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("CompositorNodeComposite");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"])
  s.render.use_motion_blur=True;s.render.motion_blur_shutter=.35
