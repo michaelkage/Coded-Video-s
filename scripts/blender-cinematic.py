@@ -6,7 +6,8 @@ from math import sin,cos,pi
 root=os.getenv("CV_ROOT",os.getcwd());out=os.path.join(root,"scenes/forged-in-code/assets");os.makedirs(out,exist_ok=True)
 W=int(os.getenv("CV_3D_WIDTH","960"));H=int(os.getenv("CV_3D_HEIGHT","540"));FPS=int(os.getenv("CV_3D_FPS","24"));N=int(os.getenv("CV_3D_FRAMES","72"));random.seed(73191)
 def mat(n,c,metal=0,rough=.4,trans=0,em=0):
- m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get("Principled BSDF");p.inputs["Base Color"].default_value=(*c,1);p.inputs["Metallic"].default_value=metal;p.inputs["Roughness"].default_value=rough;if "Transmission Weight" in p.inputs:p.inputs["Transmission Weight"].default_value=trans
+ m=bpy.data.materials.new(n);m.diffuse_color=(*c,1);m.use_nodes=True;p=m.node_tree.nodes.get("Principled BSDF");p.inputs["Base Color"].default_value=(*c,1);p.inputs["Metallic"].default_value=metal;p.inputs["Roughness"].default_value=rough
+ if "Transmission Weight" in p.inputs:p.inputs["Transmission Weight"].default_value=trans
  elif "Transmission" in p.inputs:p.inputs["Transmission"].default_value=trans
  if em:p.inputs["Emission Color"].default_value=(*c,1);p.inputs["Emission Strength"].default_value=em
  if "glass" in n.lower():
