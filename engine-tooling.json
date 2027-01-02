@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "integrations": [
+    {
+      "name": "Jolt Physics",
+      "role": "multicore rigid bodies and contacts",
+      "target": "Godot Jolt",
+      "video": "Blender Bullet"
+    },
+    {
+      "name": "Terrain3D",
+      "role": "terrain sculpting and foliage",
+      "target": "Godot Terrain3D",
+      "video": "Blender fractal terrain"
+    },
+    {
+      "name": "Effekseer (FXea)",
+      "role": "real-time effects",
+      "target": "Effekseer/Godot",
+      "video": "Blender atmosphere and Rust SFX"
+    },
+    {
+      "name": "Voxel Tools",
+      "role": "destructible voxel terrain",
+      "target": "Godot Voxel Tools",
+      "video": "Not required for polygonal fracture"
+    },
+    {
+      "name": "Recast/Detour",
+      "role": "navigation and crowd pathfinding",
+      "target": "Recast + Detour",
+      "video": "Not currently applicable"
+    }
+  ]
+}
