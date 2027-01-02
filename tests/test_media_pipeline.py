@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json,pathlib,unittest
+import json,pathlib,unittest,os,subprocess,sys,tempfile
 R=pathlib.Path(__file__).resolve().parents[1];A=(R/"scripts/generate-ai-visuals-v2.py").read_text();B=(R/"scripts/blender-cinematic.py").read_text();P=(R/"scripts/apply-3d-plates.py").read_text()
 class MediaPipeline(unittest.TestCase):
  def test_01_unicode(self):self.assertEqual(json.loads(json.dumps({"prompt":"城市崩塌 🌆"},ensure_ascii=False))["prompt"],"城市崩塌 🌆")
@@ -22,4 +22,19 @@ class MediaPipeline(unittest.TestCase):
  def test_18_video_validation(self):self.assertIn("ffprobe",P);self.assertIn('"h264"',P)
  def test_19_timing_preserved(self):self.assertNotIn('shot["start"]',P);self.assertNotIn('shot["end"]',P)
  def test_20_blender_output_path_is_defined(self):self.assertIn("out=os.path.join(root,",B);self.assertNotIn("OUT",B)
+ def test_21_no_ai_credentials_falls_back_cleanly(self):
+  with tempfile.TemporaryDirectory() as d:
+   scene=pathlib.Path(d)/"scene.json";scene.write_text(json.dumps({"story":{"prompt":"A city"},"shots":[]}))
+   env=os.environ.copy()
+   for key in ("OPENAI_API_KEY","STABILITY_API_KEY"):env.pop(key,None)
+   env["AI_IMAGE_PROVIDER_ORDER"]=""
+   result=subprocess.run([sys.executable,str(R/"scripts/generate-ai-visuals-v2.py"),str(scene)],capture_output=True,text=True,env=env)
+   self.assertEqual(result.returncode,0,result.stderr);self.assertIn("No AI image credentials",result.stdout)
+ def test_22_corrupt_cached_plate_is_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=pathlib.Path(d);assets=root/"assets";assets.mkdir()
+   (assets/"cv3d-shot-01.mp4").write_bytes(b"not a video"*3000)
+   scene=root/"scene.json";scene.write_text(json.dumps({"shots":[{} for _ in range(6)]}))
+   result=subprocess.run([sys.executable,str(R/"scripts/apply-3d-plates.py"),str(scene)],capture_output=True,text=True)
+   self.assertNotEqual(result.returncode,0);self.assertIn("Unreadable plate",result.stderr+result.stdout)
 if __name__=="__main__":unittest.main(verbosity=2)
