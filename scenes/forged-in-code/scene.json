@@ -181,7 +181,9 @@
       "overlay_text": "YOU THINK THIS IS FOOTAGE?",
       "hook": true,
       "speed_ramp": 0,
-      "impact_frame": true
+      "impact_frame": true,
+      "image_effect": "duotone",
+      "effect_strength": 0.68
     },
     {
       "id": "no-camera",
@@ -198,7 +200,9 @@
       "source_offset": 0,
       "playback_rate": 1,
       "speed_ramp": 0.42,
-      "impact_frame": false
+      "impact_frame": false,
+      "image_effect": "none",
+      "effect_strength": 0
     },
     {
       "id": "the-signal",
@@ -215,7 +219,9 @@
       "source_offset": 0,
       "playback_rate": 1,
       "speed_ramp": 0.42,
-      "impact_frame": false
+      "impact_frame": false,
+      "image_effect": "sepia",
+      "effect_strength": 0.68
     },
     {
       "id": "awakening",
@@ -232,7 +238,9 @@
       "source_offset": 0.35,
       "playback_rate": 1,
       "speed_ramp": 0.42,
-      "impact_frame": true
+      "impact_frame": true,
+      "image_effect": "grayscale",
+      "effect_strength": 0.68
     },
     {
       "id": "pressure",
@@ -246,7 +254,9 @@
       "camera_motion": 0.92,
       "overlay_text": "PRESSURE BUILDS.",
       "speed_ramp": 0,
-      "impact_frame": false
+      "impact_frame": false,
+      "image_effect": "none",
+      "effect_strength": 0
     },
     {
       "id": "the-drop",
@@ -260,7 +270,9 @@
       "camera_motion": 1,
       "overlay_text": "NOISE BECOMES RHYTHM.",
       "speed_ramp": 0,
-      "impact_frame": true
+      "impact_frame": true,
+      "image_effect": "duotone",
+      "effect_strength": 0.68
     },
     {
       "id": "the-pattern",
@@ -274,7 +286,9 @@
       "camera_motion": 0.9,
       "overlay_text": "EVERY CUT HAS A PURPOSE.",
       "speed_ramp": 0,
-      "impact_frame": false
+      "impact_frame": false,
+      "image_effect": "none",
+      "effect_strength": 0
     },
     {
       "id": "the-reveal",
@@ -291,7 +305,9 @@
       "source_offset": 12,
       "playback_rate": 1,
       "speed_ramp": 0.42,
-      "impact_frame": true
+      "impact_frame": true,
+      "image_effect": "sepia",
+      "effect_strength": 0.68
     },
     {
       "id": "the-film",
@@ -305,7 +321,9 @@
       "camera_motion": 0.82,
       "overlay_text": "THIS ISN'T A DEMO. IT'S A FILM.",
       "speed_ramp": 0,
-      "impact_frame": false
+      "impact_frame": false,
+      "image_effect": "duotone",
+      "effect_strength": 0.68
     }
   ]
 }

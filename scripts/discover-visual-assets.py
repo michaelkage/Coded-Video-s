@@ -20,7 +20,13 @@ def get_json(url):
  with urllib.request.urlopen(req,timeout=25) as response:return json.load(response)
 def clean(value):
  return re.sub(r"<[^>]+>"," ",value or "").strip()
-catalog=[]
+catalog=[
+ {"path":"assets/circuit-board.jpg","title":"Macro circuit board","media_type":"image","tags":["circuit","electronics","technology","code"]},
+ {"path":"assets/welding.webm","title":"Industrial welding","media_type":"video","tags":["welding","machine","industrial","sparks"]},
+ {"path":"assets/lunar-data-centers.webm","title":"Orbital data centers","media_type":"video","tags":["data","orbital","futuristic","technology"]},
+ {"path":"assets/molten-metal.jpg","title":"Molten metal foundry","media_type":"image","tags":["molten","metal","heat","pressure"]},
+ {"path":"assets/shower-of-sparks.jpg","title":"Shower of sparks","media_type":"image","tags":["sparks","impact","climax","energy"]}
+]
 credits=[]
 seen=set()
 for slug,(query,tags) in TOPICS.items():
