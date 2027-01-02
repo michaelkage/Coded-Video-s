@@ -18,6 +18,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -30,7 +31,7 @@ jobs:
       - name: Install media and Blood tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg clang lld
+          sudo apt-get install -y ffmpeg clang lld blender
           curl -fsSL https://blood-lang.org/install.sh | sh
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
           echo "BLOOD_TOOLCHAIN=0.0.28" >> "$GITHUB_ENV"
@@ -65,19 +66,37 @@ jobs:
         with:
           path: |
             scenes/forged-in-code/assets/ai-shot-*.png
+            scenes/forged-in-code/assets/references/*.png
+            scenes/forged-in-code/assets/cv3d-shot-*.mp4
+            scenes/forged-in-code/assets/cinematic-camera-manifest.json
             assets/audio/forged-in-code.wav
             assets/audio/forged-in-code.cache
             assets/audio/forged-in-code.sfx.mp3
             assets/audio/forged-in-code.sfx.cache
             assets/audio/forged-in-code.mixed.mp3
             scenes/forged-in-code/captions.json
-          key: media-forged-in-code-v2-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json', 'scripts/generate-ai-visuals.py') }}
+          key: media-forged-in-code-v2-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json', 'scripts/generate-ai-visuals-v2.py', 'scripts/blender-cinematic.py') }}
       - name: Generate scene-specific AI visuals (with licensed-footage fallback)
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
-        run: python3 scripts/generate-ai-visuals.py scenes/forged-in-code/generated-scene.json
+          STABILITY_API_KEY: ${{ secrets.STABILITY_API_KEY }}
+          AI_IMAGE_PROVIDER_ORDER: ${{ vars.AI_IMAGE_PROVIDER_ORDER }}
+        run: python3 scripts/generate-ai-visuals-v2.py scenes/forged-in-code/generated-scene.json
+      - name: Render procedural 3D city, terrain, bridge and destruction plates
+        env:
+          CV_ROOT: ${{ github.workspace }}
+          SCENE_PATH: scenes/forged-in-code/generated-scene.json
+          CV_3D_WIDTH: 960
+          CV_3D_HEIGHT: 540
+          CV_3D_FPS: 24
+          CV_3D_FRAMES: 72
+        run: |
+          blender --background --factory-startup --python scripts/blender-cinematic.py
+          python3 scripts/apply-3d-plates.py scenes/forged-in-code/generated-scene.json
+      - name: Run cinematic media resilience tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Render starter scene
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -131,11 +150,23 @@ jobs:
               target.parent.mkdir(parents=True, exist_ok=True)
               shutil.copy2(source, target)
               shot["asset_url"] = relative.as_posix()
+          refs = pathlib.Path("scenes/forged-in-code/assets/references")
+          for source in refs.glob("*.png"):
+              target = root / "assets/references" / source.name
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(source, target)
+          camera_source = pathlib.Path("scenes/forged-in-code/assets/cinematic-camera-manifest.json")
+          camera_url = None
+          if camera_source.is_file():
+              target = root / "data/cinematic-camera-manifest.json"
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(camera_source, target)
+              camera_url = "data/cinematic-camera-manifest.json"
           renders = [{"title": p.stem, "url": "renders/" + p.name} for p in sorted((root / "renders").glob("*.mp4"))]
-          data = {"version": 1, "storyboard_url":"renders/forged-in-code-storyboard.jpg", "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[]),"shots":scene.get("shots",[]),"story":scene.get("story",{})}], "renders": renders}
+          data = {"version": 2, "render_backend": scene.get("render_backend", "rust_compositor"), "render_features": scene.get("render_features", []), "camera_manifest": camera_url, "character_reference": "assets/references/character-master.png" if (root / "assets/references/character-master.png").is_file() else None, "location_reference": "assets/references/location-master.png" if (root / "assets/references/location-master.png").is_file() else None, "storyboard_url":"renders/forged-in-code-storyboard.jpg", "scenes": [{"id":scene["id"],"title":scene["title"],"duration_seconds":scene["duration_seconds"],"width":scene["width"],"height":scene["height"],"fps":scene["fps"],"preview":"pkg/coded_video.js","audio_url":"audio/forged-in-code.wav","audio_data":"data/forged-in-code-audio.json","captions":"data/forged-in-code-captions.json","layers":scene.get("layers",[]),"shots":scene.get("shots",[]),"story":scene.get("story",{})}], "renders": renders}
           (root / "manifest.json").write_text(json.dumps(data, indent=2) + "\n")
-          for value in [data["storyboard_url"], data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
-              if not (root / value).is_file(): raise SystemExit("Missing published asset: " + value)
+          for value in [data["storyboard_url"], data.get("camera_manifest"), data.get("character_reference"), data.get("location_reference"), data["scenes"][0]["preview"], data["scenes"][0]["audio_url"], data["scenes"][0]["audio_data"], data["scenes"][0]["captions"]] + [r["url"] for r in renders]:
+              if value and not (root / value).is_file(): raise SystemExit("Missing published asset: " + value)
           print("Player manifest and all referenced files verified.")
           PY
           node --check docs/app.js
@@ -169,8 +200,8 @@ jobs:
           base, path = sys.argv[1].rstrip("/") + "/", sys.argv[2]
           data = json.load(open(path))
           scene = data["scenes"][0]
-          urls = [data["storyboard_url"], scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")] + [shot["asset_url"] for shot in scene.get("shots", []) if shot.get("asset_url")]
-          for item in urls:
+          urls = [data["storyboard_url"], data.get("camera_manifest"), data.get("character_reference"), data.get("location_reference"), scene["preview"], scene["audio_url"], scene["audio_data"], scene["captions"], "app.js", "style.css", "pkg/coded_video_bg.wasm", "pkg/blood_engine.wasm"] + [r["url"] for r in data["renders"]] + [layer["asset_url"] for layer in scene.get("layers", []) if layer.get("asset_url")] + [shot["asset_url"] for shot in scene.get("shots", []) if shot.get("asset_url")]
+          for item in filter(None, urls):
               with urllib.request.urlopen(base + item) as response:
                   if response.status != 200: raise SystemExit(f"HTTP {response.status}: {item}")
           mp4s = [r["url"] for r in data["renders"] if r["url"].endswith(".mp4")]
