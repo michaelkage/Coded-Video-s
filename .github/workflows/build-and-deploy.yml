@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      story_prompt:
+        description: "Optional story prompt for a newly directed film"
+        required: false
+        type: string
 permissions:
   contents: read
   pages: write
@@ -41,6 +46,15 @@ jobs:
         run: |
           cargo install wasm-pack --locked
           wasm-pack build rust-engine --target web --out-dir ../docs/pkg --out-name coded_video --release
+      - name: Generate prompt-driven story
+        if: ${{ inputs.story_prompt != '' }}
+        env:
+          STORY_PROMPT: ${{ inputs.story_prompt }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          cargo run --release --manifest-path rust-engine/Cargo.toml -- story "$STORY_PROMPT" --output scenes/forged-in-code/generated-scene.json
       - name: Restore optional ElevenLabs media cache
         uses: actions/cache@v4
         with:
@@ -51,12 +65,14 @@ jobs:
             assets/audio/forged-in-code.sfx.cache
             assets/audio/forged-in-code.mixed.mp3
             scenes/forged-in-code/captions.json
-          key: elevenlabs-forged-in-code-${{ hashFiles('scenes/forged-in-code/scene.json') }}
+          key: media-forged-in-code-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json') }}
       - name: Render starter scene
         env:
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SCENE_PATH: ${{ inputs.story_prompt != '' && 'scenes/forged-in-code/generated-scene.json' || 'scenes/forged-in-code/scene.json' }}
         run: |
-          cargo run --release --manifest-path rust-engine/Cargo.toml -- render scenes/forged-in-code/scene.json --output docs/renders/forged-in-code.mp4
+          cargo run --release --manifest-path rust-engine/Cargo.toml -- render "$SCENE_PATH" --output docs/renders/forged-in-code.mp4
           cp /tmp/coded-video-forged-in-code.wav docs/audio/forged-in-code.wav
           cp scenes/forged-in-code/audio_data.json docs/data/forged-in-code-audio.json
           cp scenes/forged-in-code/captions.json docs/data/forged-in-code-captions.json
@@ -80,7 +96,9 @@ jobs:
           python3 - <<'PY'
           import json, pathlib
           root = pathlib.Path("docs")
-          scene = json.loads(pathlib.Path("scenes/forged-in-code/scene.json").read_text())
+          scene_path = pathlib.Path("scenes/forged-in-code/generated-scene.json")
+          if not scene_path.is_file(): scene_path = pathlib.Path("scenes/forged-in-code/scene.json")
+          scene = json.loads(scene_path.read_text())
           import posixpath, shutil
           for layer in scene.get("layers", []):
               if layer.get("kind") == "image" and layer.get("asset"):
