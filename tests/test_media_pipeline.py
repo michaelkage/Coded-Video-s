@@ -42,4 +42,5 @@ class MediaPipeline(unittest.TestCase):
  def test_25_rigidbody_impulses_use_animated_release(self):self.assertIn("def seed_rigid_body(",B);self.assertIn("keyframe_insert(data_path=\"rigid_body.kinematic\"",B);self.assertNotIn("linear_velocity",B)
  def test_26_blender_5_render_api_is_supported(self):self.assertIn("BLENDER_EEVEE\" if bpy.app.version >= (5,0,0)",B);self.assertIn("media_type=\"IMAGE\"",B)
  def test_27_voronoi_shards_are_selected_for_physics(self):self.assertIn("o.select_set(True)",B);self.assertIn("bpy.ops.object.select_all(action=\"DESELECT\")",B)
+ def test_28_blender_5_compositor_avoids_removed_glare_properties(self):self.assertIn("NodeGroupOutput",B);self.assertNotIn("gl.glare_type",B)
 if __name__=="__main__":unittest.main(verbosity=2)
