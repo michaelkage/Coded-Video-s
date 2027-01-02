@@ -117,6 +117,13 @@ def add_ai_billboard(i,shot,data):
  bpy.ops.mesh.primitive_plane_add(size=1,location=(0,-4.16,17));screen=bpy.context.object;screen.name="Scene-specific AI visual | emissive architectural display";screen.dimensions=(7.2,4.6,1);screen.rotation_euler[0]=math.radians(90);screen.data.materials.append(m)
 
 def render(i,title,mode,shot,data):
+ plate=os.path.join(out,f"cv3d-shot-{i:02d}.mp4")
+ if os.path.isfile(plate) and os.path.getsize(plate)>10000:
+  cached=subprocess.run(["ffprobe","-v","error","-select_streams","v:0","-show_entries","stream=codec_name,width,height","-of","json",plate],capture_output=True,text=True)
+  try:
+   streams=json.loads(cached.stdout).get("streams",[])
+   if cached.returncode==0 and streams and streams[0].get("codec_name")=="h264" and streams[0].get("width",0)>=640:print("Reusing cached 3D plate",i,flush=True);return
+  except Exception:pass
  bpy.ops.wm.read_factory_settings(use_empty=True);s=setup()
  if mode in ("city","hybrid","destruction"):city()
  if mode in ("terrain","bridge","hybrid"):
