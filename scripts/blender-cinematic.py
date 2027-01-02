@@ -89,6 +89,13 @@ def bridge():
     end=x+side*(i+1)*2.2;o=box("Tension cable",((x+end)/2,0,18+i*.65),(.075,.075,math.sqrt((end-x)**2+14**2)),gold);o.rotation_euler[1]=math.atan2(end-x,14)
  for x in range(-39,40,3):
   for y in (-4.2,4.2):box("Bridge guard post",(x,y,13.3),(.18,.18,2.1),steel,.03)
+def seed_rigid_body(obj,linear=(0,0,0),angular=(0,0,0)):
+ rb=obj.rigid_body;rb.kinematic=True;rb.keyframe_insert(data_path="kinematic",frame=1)
+ obj.keyframe_insert(data_path="location",frame=1);obj.keyframe_insert(data_path="rotation_euler",frame=1)
+ obj.location+=Vector(linear)/max(FPS,1);obj.rotation_euler.x+=angular[0]/max(FPS,1);obj.rotation_euler.y+=angular[1]/max(FPS,1);obj.rotation_euler.z+=angular[2]/max(FPS,1)
+ obj.keyframe_insert(data_path="location",frame=2);obj.keyframe_insert(data_path="rotation_euler",frame=2)
+ rb.kinematic=False;rb.keyframe_insert(data_path="kinematic",frame=2)
+
 def collapse_tower():
  if bpy.context.scene.rigidbody_world is None:bpy.ops.rigidbody.world_add()
  # A six-storey structural frame is assembled from independent columns, beams and floor plates.
@@ -97,10 +104,10 @@ def collapse_tower():
   z=2.2+floor*4.6
   for x in (-5.1,5.1):
    for y in (-4.1,4.1):
-    o=box("Collapsing tower reinforced column",(x,y,z),(1.05,1.05,4.35),concrete,.08);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=18;o.rigid_body.friction=.78;o.rigid_body.restitution=.06;o.rigid_body.linear_velocity=(x*.16,random.uniform(-1.2,1.2),random.uniform(-1.5,.5));o.rigid_body.angular_velocity=(random.uniform(-1.4,1.4),random.uniform(-1.4,1.4),random.uniform(-1.4,1.4))
+    o=box("Collapsing tower reinforced column",(x,y,z),(1.05,1.05,4.35),concrete,.08);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=18;o.rigid_body.friction=.78;o.rigid_body.restitution=.06;seed_rigid_body(o,(x*.16,random.uniform(-1.2,1.2),random.uniform(-1.5,.5)),(random.uniform(-1.4,1.4),random.uniform(-1.4,1.4),random.uniform(-1.4,1.4)))
   for y in (-4.1,4.1):
-   beam=box("Collapsing tower cross beam",(0,y,z+2.05),(10.2,.75,.8),steel,.08);bpy.context.view_layer.objects.active=beam;bpy.ops.rigidbody.object_add();beam.rigid_body.mass=24;beam.rigid_body.friction=.7;beam.rigid_body.linear_velocity=(random.uniform(-2,2),random.uniform(-1,1),-1.0);beam.rigid_body.angular_velocity=(random.uniform(-1,1),random.uniform(-1,1),random.uniform(-1,1))
-  slab=box("Collapsing tower floor plate",(0,0,z+2.25),(10.5,8.5,.32),concrete,.08);bpy.context.view_layer.objects.active=slab;bpy.ops.rigidbody.object_add();slab.rigid_body.mass=38;slab.rigid_body.friction=.8;slab.rigid_body.linear_velocity=(random.uniform(-1,1),random.uniform(-1,1),-1.5);slab.rigid_body.angular_velocity=(random.uniform(-.8,.8),random.uniform(-.8,.8),random.uniform(-.8,.8))
+   beam=box("Collapsing tower cross beam",(0,y,z+2.05),(10.2,.75,.8),steel,.08);bpy.context.view_layer.objects.active=beam;bpy.ops.rigidbody.object_add();beam.rigid_body.mass=24;beam.rigid_body.friction=.7;seed_rigid_body(beam,(random.uniform(-2,2),random.uniform(-1,1),-1.0),(random.uniform(-1,1),random.uniform(-1,1),random.uniform(-1,1)))
+  slab=box("Collapsing tower floor plate",(0,0,z+2.25),(10.5,8.5,.32),concrete,.08);bpy.context.view_layer.objects.active=slab;bpy.ops.rigidbody.object_add();slab.rigid_body.mass=38;slab.rigid_body.friction=.8;seed_rigid_body(slab,(random.uniform(-1,1),random.uniform(-1,1),-1.5),(random.uniform(-.8,.8),random.uniform(-.8,.8),random.uniform(-.8,.8)))
 
 def fracture():
  if bpy.context.scene.rigidbody_world is None:bpy.ops.rigidbody.world_add()
@@ -123,9 +130,9 @@ def fracture():
    if len(poly)<3:break
   if len(poly)<3:continue
   me=bpy.data.meshes.new("Voronoi glass shard");me.from_pydata([(x,-5.12,18+y) for x,y in poly],[],[tuple(range(len(poly)))]);me.update();o=bpy.data.objects.new(f"Fractured shard {i}",me);bpy.context.collection.objects.link(o);me.materials.append(glass);o.modifiers.new("Glass thickness","SOLIDIFY")
-  bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(.2,1.7);o.rigid_body.friction=.58;o.rigid_body.linear_velocity=(random.uniform(-8,8),random.uniform(-4,4),random.uniform(2,12));o.rigid_body.angular_velocity=(random.uniform(-7,7),random.uniform(-7,7),random.uniform(-7,7))
+  bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(.2,1.7);o.rigid_body.friction=.58;seed_rigid_body(o,(random.uniform(-8,8),random.uniform(-4,4),random.uniform(2,12)),(random.uniform(-7,7),random.uniform(-7,7),random.uniform(-7,7)))
  for i in range(20):
-  o=box("Fractured structural concrete debris",(random.uniform(-7,7),random.uniform(-7,7),random.uniform(7,32)),(random.uniform(.8,2.6),random.uniform(.7,2),random.uniform(.7,2.8)),concrete,.1);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(2,12);o.rigid_body.friction=.72;o.rigid_body.restitution=.08;o.rigid_body.linear_velocity=(random.uniform(-5,5),random.uniform(-3,3),random.uniform(-1,4));o.rigid_body.angular_velocity=(random.uniform(-3,3),random.uniform(-3,3),random.uniform(-3,3))
+  o=box("Fractured structural concrete debris",(random.uniform(-7,7),random.uniform(-7,7),random.uniform(7,32)),(random.uniform(.8,2.6),random.uniform(.7,2),random.uniform(.7,2.8)),concrete,.1);bpy.context.view_layer.objects.active=o;bpy.ops.rigidbody.object_add();o.rigid_body.mass=random.uniform(2,12);o.rigid_body.friction=.72;o.rigid_body.restitution=.08;seed_rigid_body(o,(random.uniform(-5,5),random.uniform(-3,3),random.uniform(-1,4)),(random.uniform(-3,3),random.uniform(-3,3),random.uniform(-3,3)))
 
 def add_ai_billboard(i,shot,data):
  story=str(data.get("story",{}).get("prompt",""))[:12000];continuity=data.get("continuity",{});story_config=data.get("story",{});character=str(continuity.get("character_description",story_config.get("character_description","")))[:3000];location=str(continuity.get("location_description",story_config.get("location_description","")))[:3000]
