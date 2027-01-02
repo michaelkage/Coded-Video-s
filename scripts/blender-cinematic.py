@@ -94,7 +94,7 @@ def seed_rigid_body(obj,linear=(0,0,0),angular=(0,0,0)):
  obj.keyframe_insert(data_path="location",frame=1);obj.keyframe_insert(data_path="rotation_euler",frame=1)
  obj.location+=Vector(linear)/max(FPS,1);obj.rotation_euler.x+=angular[0]/max(FPS,1);obj.rotation_euler.y+=angular[1]/max(FPS,1);obj.rotation_euler.z+=angular[2]/max(FPS,1)
  obj.keyframe_insert(data_path="location",frame=2);obj.keyframe_insert(data_path="rotation_euler",frame=2)
- rb.kinematic=False;rb.keyframe_insert(data_path="kinematic",frame=2)
+ rb.kinematic=False;o.keyframe_insert(data_path="rigid_body.kinematic",frame=2)
 
 def collapse_tower():
  if bpy.context.scene.rigidbody_world is None:bpy.ops.rigidbody.world_add()
