@@ -209,7 +209,7 @@ pub fn composite_layer_data(pixels:&mut[u8],width:u32,height:u32,time:f32,bass:f
         let kind=layer[0] as u8;let start=layer[1];let end=layer[2];if time<start||time>=end||end<=start{continue;}
         let elapsed=time-start;let remaining=end-time;
         let transition=if kind==7 {layer[15]} else {layer[14]};
-        let style=transition.clamp(0.0,7.0) as u8;
+        let style=transition.clamp(0.0,12.0) as u8;
         let fi=if layer[4]>0.0{transition_progress(elapsed/layer[4],style)}else{1.0};
         let fo=if layer[5]>0.0{transition_progress(remaining/layer[5],style)}else{1.0};
         let beat_reactive=layer[18].clamp(0.0,1.0);let beat_gain=1.0-beat_reactive+beat_reactive*(0.25+beat.clamp(0.0,1.0)*0.75);
