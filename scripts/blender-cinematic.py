@@ -22,6 +22,9 @@ def setup():
  s=bpy.context.scene;s.render.engine="BLENDER_EEVEE_NEXT";s.render.resolution_x=W;s.render.resolution_y=H;s.render.fps=FPS;s.frame_end=N;s.view_settings.view_transform="AgX";s.render.image_settings.file_format="PNG";s.render.image_settings.color_mode="RGBA"
  w=bpy.data.worlds.new("Blue-hour sky");s.world=w;w.use_nodes=True;w.node_tree.nodes["Background"].inputs["Color"].default_value=(.025,.055,.095,1);w.node_tree.nodes["Background"].inputs["Strength"].default_value=.35
  bpy.ops.object.light_add(type="SUN",location=(0,-15,35));sun=bpy.context.object;sun.data.energy=3;sun.data.angle=math.radians(.35);sun.rotation_euler=(.42,-.56,-.49)
+ if hasattr(sun.data,"use_shadow"):sun.data.use_shadow=True
+ if hasattr(sun.data,"shadow_cascade_count"):sun.data.shadow_cascade_count=4
+ if hasattr(sun.data,"shadow_cascade_max_distance"):sun.data.shadow_cascade_max_distance=180
  bpy.ops.object.light_add(type="AREA",location=(4,-18,18));fill=bpy.context.object;fill.data.energy=1800;fill.data.shape="DISK";fill.data.size=12;fill.rotation_euler=(Vector((0,0,7))-fill.location).to_track_quat("-Z","Y").to_euler()
  s.use_nodes=True;nt=s.node_tree;nt.nodes.clear();rl=nt.nodes.new("CompositorNodeRLayers");gl=nt.nodes.new("CompositorNodeGlare");gl.glare_type="FOG_GLOW";co=nt.nodes.new("CompositorNodeComposite");nt.links.new(rl.outputs["Image"],gl.inputs["Image"]);nt.links.new(gl.outputs["Image"],co.inputs["Image"]);s.render.use_motion_blur=True;s.render.motion_blur_shutter=.35
  vm=mat("Atmospheric volume",(.2,.3,.4));vm.use_nodes=True;nt=vm.node_tree;nt.nodes.clear();o=nt.nodes.new("ShaderNodeOutputMaterial");v=nt.nodes.new("ShaderNodeVolumePrincipled");v.inputs["Density"].default_value=.006;v.inputs["Anisotropy"].default_value=.4;nt.links.new(v.outputs["Volume"],o.inputs["Volume"]);bpy.ops.mesh.primitive_cube_add(size=2,location=(0,0,24));f=bpy.context.object;f.scale=(180,180,65);f.data.materials.append(vm)
