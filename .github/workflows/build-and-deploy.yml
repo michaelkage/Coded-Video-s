@@ -78,11 +78,13 @@ jobs:
           key: media-forged-in-code-v2-${{ hashFiles('scenes/forged-in-code/scene.json', 'scenes/forged-in-code/generated-scene.json', 'scripts/generate-ai-visuals-v2.py', 'scripts/blender-cinematic.py') }}
       - name: Generate scene-specific AI visuals (with licensed-footage fallback)
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_IMAGE_MODEL: ${{ vars.OPENAI_IMAGE_MODEL }}
           STABILITY_API_KEY: ${{ secrets.STABILITY_API_KEY }}
-          AI_IMAGE_PROVIDER_ORDER: ${{ vars.AI_IMAGE_PROVIDER_ORDER }}
+          AI_IMAGE_PROVIDER_ORDER: ${{ vars.AI_IMAGE_PROVIDER_ORDER || 'gemini,openai,stability' }}
         run: python3 scripts/generate-ai-visuals-v2.py scenes/forged-in-code/generated-scene.json
       - name: Render procedural 3D city, terrain, bridge and destruction plates
         env:
